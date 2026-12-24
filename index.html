@@ -275,6 +275,12 @@ function geom(maxEdge=PREVIEW_EDGE){
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,small);
 }
 let state=zero(),hist=[zero()],head=0,image=null,imgTex=null,imgUrl=null;
+const perspUv=(u,v,s=state)=>{
+  const pv0=(s.PV||0)/100*.38,ph0=(s.PH||0)/100*.38;
+  if(!pv0&&!ph0)return [Math.max(0,Math.min(1,u)),Math.max(0,Math.min(1,v))];
+  const cx=u-.5,cy=v-.5,psc=1/Math.max(.35,1-.5*(Math.abs(pv0)+Math.abs(ph0))),ww=Math.max(.25,1+pv0*cy+ph0*cx);
+  return [Math.max(0,Math.min(1,cx/(psc*ww)+.5)),Math.max(0,Math.min(1,cy/(psc*ww)+.5))];
+};
 const canvas=$("cv"),gl=canvas.getContext("webgl",{preserveDrawingBuffer:true});
 const U={};
 function setup(){
@@ -500,7 +506,7 @@ wbBtn.onclick=()=>{if(!image)return;wbPicking=!wbPicking;wbBtn.setAttribute("ari
 canvas.addEventListener("pointerdown",ev=>{
   if(!ev.isPrimary||!wbPicking||wbBar.closest(".card").hidden)return;
   ev.stopImmediatePropagation();
-  const q=canvas.getBoundingClientRect(),u=(ev.clientX-q.left)/q.width,v=(ev.clientY-q.top)/q.height;
+  const q=canvas.getBoundingClientRect(),[u,v]=perspUv((ev.clientX-q.left)/q.width,(ev.clientY-q.top)/q.height);
   const bx=Math.max(2,Math.min(253,u*256|0)),by=Math.max(2,Math.min(253,v*256|0));
   const d=base.getContext("2d",{willReadFrequently:true}).getImageData(bx-2,by-2,5,5).data;
   let R=0,G=0,B=0;for(let i=0;i<d.length;i+=4){R+=d[i];G+=d[i+1];B+=d[i+2]}R/=25;G/=25;B/=25;
@@ -543,7 +549,7 @@ focusBtn.onclick=()=>{if(!depthData)return;focusPicking=!focusPicking;focusBtn.s
 canvas.addEventListener("pointerdown",ev=>{
   if(!ev.isPrimary||!focusPicking||!depthData||aiDepthBar.closest(".card").hidden)return;
   ev.stopImmediatePropagation();
-  const q=canvas.getBoundingClientRect(),u=Math.max(0,Math.min(1,(ev.clientX-q.left)/q.width)),v=Math.max(0,Math.min(1,(ev.clientY-q.top)/q.height));
+  const q=canvas.getBoundingClientRect(),[u,v]=perspUv((ev.clientX-q.left)/q.width,(ev.clientY-q.top)/q.height);
   const ix=Math.min(255,u*256|0),iy=Math.min(255,v*256|0);
   const lf=Math.round(depthData[iy*256+ix]*100);
   focusPicking=false;focusBtn.setAttribute("aria-pressed","false");
@@ -786,7 +792,7 @@ function maskSync(s){
   const on=overlay&&!maskBox.closest(".card").hidden&&s===state;
   gl.uniform3f(U.ov,...[0,1,2].map(i=>+(on&&i===sel&&!!s.M[i])));
 }
-const at=ev=>{const q=canvas.getBoundingClientRect();return [(ev.clientX-q.left)/q.width,(ev.clientY-q.top)/q.height]};
+const at=ev=>{const q=canvas.getBoundingClientRect();return perspUv((ev.clientX-q.left)/q.width,(ev.clientY-q.top)/q.height)};
 canvas.addEventListener("pointerdown",ev=>{
   if(!ev.isPrimary)return;
   const m=active();if(!m||m.t>4||maskBox.closest(".card").hidden)return;
@@ -1018,7 +1024,7 @@ card("Heal",healBox);
 canvas.addEventListener("pointerdown",e=>{
   if(!e.isPrimary||!healActive())return;
   e.stopImmediatePropagation();
-  const q=canvas.getBoundingClientRect(),u=(e.clientX-q.left)/q.width,v=(e.clientY-q.top)/q.height;
+  const q=canvas.getBoundingClientRect(),[u,v]=perspUv((e.clientX-q.left)/q.width,(e.clientY-q.top)/q.height);
   const r=Math.max(3,(.008+healSize.value/100*.07)*Math.min(canvas.width,canvas.height));
   edit({H:[...state.H,[u,v,r/Math.min(canvas.width,canvas.height)]]});
 },true);
