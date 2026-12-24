@@ -56,7 +56,9 @@ body.loaded #empty{display:none}
 #msg{position:absolute;left:16px;right:16px;bottom:14px;color:var(--mute);text-align:center;font-size:12px;pointer-events:none;margin:0}
 #msg:empty{display:none}
 #toast{position:fixed;top:calc(62px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:var(--surface-3);color:var(--ink);border:1px solid var(--hair-hi);border-radius:999px;padding:8px 14px;font-size:12px;font-weight:500;z-index:30;pointer-events:none;box-shadow:0 12px 32px rgba(0,0,0,.6)}
-#heal-ring{position:absolute;border:1.5px dashed var(--gold);border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);z-index:5;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+#heal-ring,#brush-ring{position:absolute;border:1.5px dashed var(--gold);border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);z-index:5;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+#brush-ring{border-style:solid;border-color:rgba(255,255,255,.92);transition:opacity 180ms var(--ease)}
+#brush-ring.erase{border-style:dashed;border-color:var(--gold)}
 #quick{display:flex;justify-content:center;gap:10px;padding:8px 12px}
 #quick button,#compare{position:static;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:var(--surface-2);color:var(--sub);border:1px solid var(--hair);display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 6px 16px rgba(0,0,0,.35)}
 #quick #close{display:none}
@@ -678,10 +680,22 @@ async function addAIMask(kind){
   sel=state.M.length;overlay=true;
   edit({M:[...state.M,{t,p:t===0?[.5,.1,.5,.7]:[.5,.5,.8,.5],v:null,pts:[],inv:false,ex:30,co:0,sa:0,wa:0,hi:0,sh:0,ti:0,am:100,off:false,parts:[],fe:50}]});
 })});
+const brushRing=el("div","",document.querySelector(".stage"));brushRing.id="brush-ring";brushRing.hidden=true;
+let brushRingTimer=0;
+function showBrushRing(x,y,fe,autoHide){
+  const m=active();if(!image||!m||m.t!==2||maskBox.closest(".card").hidden){brushRing.hidden=true;return}
+  const d=Math.max(8,(.03+fe/100*.07)*Math.min(canvas.offsetWidth,canvas.offsetHeight)*2*Z);
+  const stop=Math.max(0,Math.round((.95-fe/100)*100));
+  brushRing.classList.toggle("erase",erasing);
+  Object.assign(brushRing.style,{left:x+"px",top:y+"px",width:d+"px",height:d+"px",background:erasing?"rgba(14,14,16,.28)":`radial-gradient(circle,rgba(255,60,70,.38) ${stop}%,rgba(255,60,70,0) 100%)`});
+  brushRing.hidden=false;clearTimeout(brushRingTimer);
+  if(autoHide)brushRingTimer=setTimeout(()=>brushRing.hidden=true,500);
+}
 const sliders=[["ex","Exposure",-100],["co","Contrast",-100],["sa","Saturation",-100],["wa","Warmth",-100],["ti","Tint",-100],["hi","Highlights",-100],["sh","Shadows",-100],["am","Mask amount",0],["fe","Softness / size",0]].map(([k,label,min])=>{
   const row=el("label","row",ctl);el("span","",row).textContent=label;
   const input=el("input","",row);input.type="range";input.min=min;input.max=100;const out=el("output","",row);
-  input.oninput=()=>{(k==="fe"?setPart:setMask)({[k]:+input.value});out.value=input.value;render()};input.onchange=push;
+  input.oninput=()=>{(k==="fe"?setPart:setMask)({[k]:+input.value});out.value=input.value;if(k==="fe"&&active()?.t===2)showBrushRing(canvas.offsetLeft+canvas.offsetWidth/2,canvas.offsetTop+canvas.offsetHeight/2,+input.value,false);render()};
+  input.onchange=()=>{if(k==="fe")showBrushRing(canvas.offsetLeft+canvas.offsetWidth/2,canvas.offsetTop+canvas.offsetHeight/2,+input.value,true);push()};
   return [k,input,out];
 });
 const combine=el("div","bar scroll");ctl.prepend(combine);
@@ -799,17 +813,20 @@ canvas.addEventListener("pointerdown",ev=>{
   ev.stopImmediatePropagation();canvas.setPointerCapture(ev.pointerId);
   const [u,v]=at(ev);drag={u,v};
   if(m.t<2)setPart({p:[u,v,u,v+.01]});
-  else if(m.t===2)setPart({pts:[...m.pts,erasing?[u,v,1]:[u,v]]});
+  else if(m.t===2){const s=document.querySelector(".stage").getBoundingClientRect();showBrushRing(ev.clientX-s.left,ev.clientY-s.top,m.fe,false);setPart({pts:[...m.pts,erasing?[u,v,1]:[u,v]]})}
   else{const d=base.getContext("2d").getImageData(Math.min(255,u*256|0),Math.min(255,v*256|0),1,1).data;setPart({v:[d[0],d[1],d[2]]})}
   render();
 },true);
 canvas.addEventListener("pointermove",ev=>{
-  if(!drag)return;const m=active(),[u,v]=at(ev);
+  const m=active();
+  if(m?.t===2&&!maskBox.closest(".card").hidden&&(drag||ev.pointerType!=="touch")){const s=document.querySelector(".stage").getBoundingClientRect();showBrushRing(ev.clientX-s.left,ev.clientY-s.top,m.fe,false)}
+  if(!drag)return;const [u,v]=at(ev);
   if(m.t<2)setPart({p:[drag.u,drag.v,u,v]});else if(m.t===2)setPart({pts:[...m.pts,erasing?[u,v,1]:[u,v]]});else return;
   render();
 });
-const done=()=>{if(drag){drag=null;push()}};
+const done=()=>{if(drag){drag=null;brushRing.hidden=true;push()}};
 canvas.addEventListener("pointerup",done);canvas.addEventListener("pointercancel",done);
+canvas.addEventListener("pointerleave",()=>{if(!drag)brushRing.hidden=true});
 const mk2=(tag,cls,parent)=>{const e=document.createElement(tag);if(cls)e.className=cls;parent&&parent.append(e);return e};
 let chan="m",zone="s",point2=null,lastTap=0,wheelOn=false,lutKey;
 const curveBox=mk2("div"),chBar=mk2("div","",curveBox),preBar=mk2("div","bar scroll",curveBox),cv=mk2("canvas","",document.querySelector(".stage"));
@@ -1265,7 +1282,7 @@ function curveMode(){
   if(on)requestAnimationFrame(drawTone);
 }
 if(matchMedia("(min-width:900px)").matches){show(1);document.body.classList.add("open");single()}
-document.addEventListener("click",()=>setTimeout(()=>{curveMode();if(!healActive())healRing.hidden=true}));
+document.addEventListener("click",()=>setTimeout(()=>{curveMode();if(!healActive())healRing.hidden=true;if(!image||active()?.t!==2||maskBox.closest(".card").hidden)brushRing.hidden=true}));
 addEventListener("resize",curveMode);
 (async()=>{if(!gl||image)return;const p=await idbGet("photo");if(!p?.blob||image)return;const e=await idbGet("edits");if(image)return;const f=new File([p.blob],p.name||"photo.jpg",{type:p.type||p.blob.type||"image/jpeg"});loadFile(f,e||zero())})();
 </script>
