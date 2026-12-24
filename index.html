@@ -53,6 +53,16 @@ body.loaded #empty{display:none}
 .empty-cta{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;min-height:44px;border-radius:999px;background:var(--ink);color:#0e0e10;font-size:13px;font-weight:600;border:0;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.4);transition:transform 120ms var(--ease),background-color 120ms var(--ease)}
 .empty-cta:active{transform:scale(.96)}
 @media (hover:hover) and (pointer:fine){.empty-cta:hover{background:#fff}}
+#drafts-strip{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;max-width:100%;padding:4px 0}
+#drafts-strip::-webkit-scrollbar{display:none}
+#drafts-strip:empty{display:none}
+.draft-card{position:relative;flex:none;width:58px;height:58px;padding:0;min-height:58px;border-radius:10px;overflow:hidden;border:2px solid var(--hair);background:var(--surface)}
+.draft-card.active{border-color:var(--gold)}
+.draft-card img{width:100%;height:100%;object-fit:cover;display:block}
+.draft-del{position:absolute;top:2px;right:2px;width:18px;height:18px;min-height:18px;padding:0;border-radius:50%;background:rgba(14,14,16,.84);color:var(--ink);border:1px solid var(--hair-hi);font:600 11px/1 system-ui;display:grid;place-items:center}
+#drafts-sec{margin-top:10px;padding-top:10px;border-top:1px solid var(--hair)}
+#drafts-sec .mask-hdr{margin-bottom:6px}
+#clear-session{min-height:28px;height:28px;padding:0 10px;border-radius:999px;font-size:11px;background:none;color:var(--mute);border:1px solid var(--hair)}
 #msg{position:absolute;left:16px;right:16px;bottom:14px;color:var(--mute);text-align:center;font-size:12px;pointer-events:none;margin:0}
 #msg:empty{display:none}
 #toast{position:fixed;top:calc(62px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:var(--surface-3);color:var(--ink);border:1px solid var(--hair-hi);border-radius:999px;padding:8px 14px;font-size:12px;font-weight:500;z-index:30;pointer-events:none;box-shadow:0 12px 32px rgba(0,0,0,.6)}
@@ -99,6 +109,13 @@ body:not(.open) #side,body.all #side{display:none}
 #histo.clip{border-color:rgba(240,96,96,.65);box-shadow:inset 0 0 0 1px rgba(92,148,255,.35)}
 #clip-hint{display:flex;justify-content:space-between;font:10px/1 ui-monospace,"SF Mono",Menlo,monospace;color:var(--mute);margin:-6px 2px 8px;pointer-events:none}
 #clip-hint b{font-weight:500;color:var(--gold)}
+#ai-set-panel{margin:4px 0 8px;padding:8px 10px;border-radius:12px;background:var(--well);border:1px solid var(--hair);display:grid;gap:6px}
+#ai-set-panel[hidden]{display:none!important}
+.ai-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ai-row span{font:500 11px/1 ui-monospace,"SF Mono",Menlo,monospace;color:var(--sub)}
+.ai-row .bar{gap:4px;flex-wrap:nowrap}
+.ai-row button{min-height:28px;height:28px;padding:0 9px;font-size:11px;border-radius:999px}
+#ai-status{font:10px/1.2 ui-monospace,"SF Mono",Menlo,monospace;color:var(--mute);margin:2px 0 0}
 #look-amt-wrap{display:flex;align-items:center;gap:10px;width:100%;padding:6px 10px;margin:2px 0 4px;background:var(--well);border:1px solid var(--hair);border-radius:10px}
 #look-amt-wrap[hidden]{display:none!important}
 #look-amt-wrap span{font:500 11px/1 ui-monospace,"SF Mono",Menlo,monospace;color:var(--sub);white-space:nowrap}
@@ -236,7 +253,7 @@ const colors=["Red","Orange","Yellow","Green","Aqua","Blue","Purple"];
 colors.forEach((_,i)=>names.push(["H"+i,"Hue"],["S"+i,"Saturation"],["L"+i,"Lightness"]));
 names.push(["DU","Duotone"],["GL","Glitch"],["LK","Light leak"],["TS","Tilt blur"],["PX","Pixelate"],["FR","Frame"]);
 names.push(["DX","Opacity"],["DS","Size"],["LB","Lens blur"],["LF","Focus"],["PV","Vertical"],["PH","Horizontal"]);
-let cropping=false,exportEdge=2560,exportQuality=.95,fileInfo="";
+let cropping=false,exportEdge=2560,exportQuality=.95,exportFmt="image/jpeg",fileInfo="",baseName="mayago-edit";
 const zero=()=>Object.assign({r:0,f:0,a:0,M:[],FS:0,DM:0,DP:[0,0],CR:[0,0,1,1],H:[],CV:{m:[[0,0],[1,1]],r:[[0,0],[1,1]],g:[[0,0],[1,1]],b:[[0,0],[1,1]],l:[[0,0],[1,1]]},CG:{s:[0,0,0],m:[0,0,0],h:[0,0,0],g:[0,0,0],bl:50,ba:0}},...names.map(([k])=>({[k]:k==="LF"?50:0})));
 const lookOf=s=>{const {r,f,a,O,PV,PH,M,FS,DM,DP,DX,DS,CR,H,...look}=s;return look};
 const texParams=()=>{for(const w of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)};
@@ -526,22 +543,58 @@ lookSlider.onchange=()=>{if(activeLook&&image)push()};
 card("Looks",$("presets"),lookAmtWrap);
 card("Light",$("histo"),clipHint,...rows(["e","c","h","d","w","b","m"]));
 card("Color",wbBar,...rows(["t","n","s","u"]));
-const aiDepthBar=document.createElement("div");aiDepthBar.className="bar";
+const aiPrefs={delegate:"GPU",depthDevice:"webgpu",edgeRefine:true,useDepth:true};
+try{Object.assign(aiPrefs,JSON.parse(localStorage.getItem("mayago_ai_prefs")||"{}"))}catch{}
+const saveAiPrefs=()=>{try{localStorage.setItem("mayago_ai_prefs",JSON.stringify(aiPrefs))}catch{}};
+const aiDepthBar=document.createElement("div");aiDepthBar.className="bar scroll";
 const aiDepthBtn=document.createElement("button");aiDepthBtn.textContent="✦ AI Depth";
 const focusBtn=document.createElement("button");focusBtn.textContent="◎ Tap focus";focusBtn.disabled=true;focusBtn.setAttribute("aria-pressed","false");
-aiDepthBar.append(aiDepthBtn,focusBtn);
+const aiSetBtn=document.createElement("button");aiSetBtn.textContent="⚙ AI Settings";aiSetBtn.setAttribute("aria-pressed","false");
+aiDepthBar.append(aiDepthBtn,focusBtn,aiSetBtn);
+const aiSetPanel=document.createElement("div");aiSetPanel.id="ai-set-panel";aiSetPanel.hidden=true;
+const aiStatusEl=document.createElement("p");aiStatusEl.id="ai-status";aiStatusEl.textContent="Loaded: none (on-demand)";
+let aiModCache=null;
+async function loadAiMod(){aiModCache??=await import("./ai.js");return aiModCache}
+function refreshAiStatus(){
+  if(!aiModCache){aiStatusEl.textContent="Loaded: none (on-demand)";return}
+  const st=aiModCache.getAIStatus(),parts=[];
+  if(st.person)parts.push(`Person (${st.person})`);
+  if(st.subject)parts.push(`Subject (${st.subject})`);
+  if(st.depth)parts.push(`Depth (${st.depth.toUpperCase()})`);
+  aiStatusEl.textContent="Loaded: "+(parts.length?parts.join(" · "):"none");
+}
+function aiToggleRow(label,opts,get,set){
+  const row=document.createElement("div");row.className="ai-row";
+  const lbl=document.createElement("span");lbl.textContent=label;
+  const bar=document.createElement("div");bar.className="bar";
+  const syncRow=()=>[...bar.children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===String(get())));
+  opts.forEach(([text,val])=>{const b=document.createElement("button");b.textContent=text;b.dataset.v=String(val);b.onclick=()=>{set(val);saveAiPrefs();syncRow()};bar.append(b)});
+  syncRow();row.append(lbl,bar);aiSetPanel.append(row);
+}
+aiToggleRow("Edge refine",[["On",true],["Off",false]],()=>aiPrefs.edgeRefine,v=>aiPrefs.edgeRefine=v);
+aiToggleRow("Depth fusion",[["On",true],["Off",false]],()=>aiPrefs.useDepth,v=>aiPrefs.useDepth=v);
+aiToggleRow("Mask engine",[["GPU","GPU"],["CPU","CPU"]],()=>aiPrefs.delegate,v=>aiPrefs.delegate=v);
+aiToggleRow("Depth engine",[["WebGPU","webgpu"],["WASM","wasm"]],()=>aiPrefs.depthDevice,v=>aiPrefs.depthDevice=v);
+const aiMemRow=document.createElement("div");aiMemRow.className="ai-row";
+const aiMemBtn=document.createElement("button");aiMemBtn.textContent="Free AI memory";
+aiMemBtn.onclick=()=>{
+  aiModCache?.disposeAI?.();depthData=null;depthGeo="";focusBtn.disabled=true;focusPicking=false;focusBtn.setAttribute("aria-pressed","false");
+  refreshAiStatus();render();toast("AI memory freed");
+};
+aiMemRow.append(aiStatusEl,aiMemBtn);aiSetPanel.append(aiMemRow);
+aiSetBtn.onclick=()=>{aiSetPanel.hidden=!aiSetPanel.hidden;aiSetBtn.setAttribute("aria-pressed",!aiSetPanel.hidden);refreshAiStatus()};
 aiDepthBtn.onclick=async()=>{
   if(!image||depthBusy)return;
   depthBusy=true;aiDepthBtn.disabled=true;aiDepthBtn.textContent="Loading…";
   try{
-    const {estimateDepth}=await import("./ai.js");
-    const {norm,bytes}=await estimateDepth(base,t=>toast(t));
+    const {estimateDepth}=await loadAiMod();
+    const {norm,bytes}=await estimateDepth(base,t=>toast(t),{device:aiPrefs.depthDevice,edgeRefine:aiPrefs.edgeRefine});
     depthData=norm;depthGeo=geo.slice(geo.indexOf(","));
     const x=depthCanvas.getContext("2d"),im=x.createImageData(256,256);
     for(let i=0;i<65536;i++){const v=bytes[i];im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v;im.data[i*4+3]=255}
     x.putImageData(im,0,0);
     gl.activeTexture(gl.TEXTURE5);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,depthCanvas);gl.activeTexture(gl.TEXTURE0);
-    focusBtn.disabled=false;
+    focusBtn.disabled=false;refreshAiStatus();
     if(!state.LB)edit({LB:50});else render();
     toast("Depth map ready — tap photo to focus");
   }catch(err){toast("AI Depth needs internet the first time — use Tilt blur")}
@@ -557,14 +610,20 @@ canvas.addEventListener("pointerdown",ev=>{
   focusPicking=false;focusBtn.setAttribute("aria-pressed","false");
   edit({LF:lf});toast(`Focus set (${lf})`);
 },true);
-card("Effects",aiDepthBar,...rows(["g","v","z","j","T","A","G","LB","LF"]));
+card("Effects",aiDepthBar,aiSetPanel,...rows(["g","v","z","j","T","A","G","LB","LF"]));
 card("Color mixer",mix,...rows(colors.flatMap((_,i)=>["H"+i,"S"+i,"L"+i])));
 card("Noise",...rows(["N","C"]));
 card("Crop",$("crop"),...rows(["O","PV","PH"]));
-button("presets","Auto",()=>{
-  if(!image)return;const t=tiny.getContext("2d");t.drawImage(image,0,0,64,64);
-  const d=t.getImageData(0,0,64,64).data;let m=0;for(let i=0;i<d.length;i+=4)m+=(.21*d[i]+.72*d[i+1]+.07*d[i+2])/255;
-  edit({e:Math.round(Math.max(-40,Math.min(40,(.46-m/4096)*100))),c:10,u:15});
+button("presets","Auto",async()=>{
+  if(!image)return;
+  try{
+    const {analyzeAutoEnhance}=await loadAiMod();
+    edit(analyzeAutoEnhance(base));toast("Smart auto-enhanced");
+  }catch{
+    const t=tiny.getContext("2d");t.drawImage(image,0,0,64,64);
+    const d=t.getImageData(0,0,64,64).data;let m=0;for(let i=0;i<d.length;i+=4)m+=(.21*d[i]+.72*d[i+1]+.07*d[i+2])/255;
+    edit({e:Math.round(Math.max(-40,Math.min(40,(.46-m/4096)*100))),c:10,u:15});
+  }
 });
 let looks=[];try{looks=JSON.parse(localStorage.getItem("looks"))||[]}catch{}
 const addLook=(p,i)=>button("presets","My look "+(i+1),()=>applyLook(p,"My look "+(i+1)));
@@ -633,7 +692,7 @@ const maskIcons={
 const active=()=>{const m=state.M[sel];return m&&m.parts.length?m.parts[m.parts.length-1]:m};
 const setPart=change=>{const m=state.M[sel];if(!m.parts.length)return setMask(change);setMask({parts:m.parts.map((q,i)=>i===m.parts.length-1?{...q,...change}:q)})};
 const kinds=["Linear","Radial","Brush","Color","Brightness","Subject","Sky","AI Person"];
-const tips=["Drag on the photo from strong to faded.","Drag out from the center.","Paint on the photo.","Tap the color to select.","Tap the brightness to select.","On-device AI foreground subject.","Sky selection — refine with Add/Subtract.","On-device AI portrait mask."];
+const tips=["Drag on the photo from strong to faded.","Drag out from the center.","Paint on the photo.","Tap the color to select.","Tap the brightness to select.","On-device AI foreground subject.","Horizon + color + depth sky mask.","On-device AI portrait mask."];
 const setMask=change=>{state.M=state.M.map((m,i)=>i===sel?{...m,...change}:m)};
 const tap=(parent,label,run)=>{const b=el("button","",parent);b.textContent=label;b.onclick=run;return b};
 newMaskBtn.onclick=()=>{if(!image)return;if(state.M.length>=3&&!addingMask&&!op){toast("Maximum 3 masks");return}addingMask=!addingMask;if(!addingMask)op=null;maskUI()};
@@ -648,31 +707,41 @@ function depthSubjectMask(){
 async function addAIMask(kind){
   if(!image||aiBusy)return;
   if(!op&&state.M.length>=3){toast("Maximum 3 masks");return}
-  const isPerson=kind===7,label=isPerson?"AI Person":"AI Subject";
-  aiBusy=true;toast(`Preparing ${label} mask…`);
+  const isPerson=kind===7,isSky=kind===6,label=isPerson?"AI Person":isSky?"AI Sky":"AI Subject";
+  aiBusy=true;if(!isSky)toast(`Preparing ${label} mask…`);
   let data=null,aid=++aiSeq;
+  const gkey=geo.slice(geo.indexOf(",")),curDepth=aiPrefs.useDepth&&depthData&&depthGeo===gkey?depthData:null;
   try{
-    const mod=await import("./ai.js");
-    data=isPerson?await mod.segmentPerson(base,t=>toast(t)):await mod.segmentSubject(base,t=>toast(t));
-    if(data){aiMasks.set(geo.slice(geo.indexOf(","))+":"+aid,data);toast(`${label} mask added`)}
-    else if(!isPerson){
-      data=depthSubjectMask();
-      if(data){aiMasks.set(geo.slice(geo.indexOf(","))+":"+aid,data);toast("Subject selected from AI Depth")}
-      else{aid=0;toast("No clear object found — try AI Person or Brush")}
-    }else aid=0;
+    const mod=await loadAiMod();
+    if(isSky){
+      data=mod.segmentSky(base,curDepth,{edgeRefine:aiPrefs.edgeRefine,useDepth:aiPrefs.useDepth});
+      aiMasks.set(gkey+":"+aid,data);
+      toast(curDepth?"Sky mask added (depth-refined)":aiPrefs.edgeRefine?"Sky mask added (edge-refined)":"Sky mask added");
+    }else{
+      data=isPerson
+        ?await mod.segmentPerson(base,t=>toast(t),{delegate:aiPrefs.delegate,edgeRefine:aiPrefs.edgeRefine})
+        :await mod.segmentSubject(base,t=>toast(t),{delegate:aiPrefs.delegate,edgeRefine:aiPrefs.edgeRefine});
+      refreshAiStatus();
+      if(data){aiMasks.set(gkey+":"+aid,data);toast(`${label} mask added`)}
+      else if(!isPerson){
+        data=curDepth?depthSubjectMask():null;
+        if(data){aiMasks.set(gkey+":"+aid,data);toast("Subject selected from AI Depth")}
+        else{aid=0;toast("No clear object found — try AI Person or Brush")}
+      }else aid=0;
+    }
   }catch{
-    if(!isPerson){const dm=depthSubjectMask();if(dm){data=dm;aiMasks.set(geo.slice(geo.indexOf(","))+":"+aid,data);toast("Offline — used AI Depth for Subject")}else{aid=0;toast("AI Subject needs internet first time — try Brush")}}
-    else{aid=0;toast("AI needs internet first time — using standard mask")}
+    if(!isPerson&&!isSky){const dm=curDepth?depthSubjectMask():null;if(dm){data=dm;aiMasks.set(gkey+":"+aid,data);toast("Offline — used AI Depth for Subject")}else{aid=0;toast("AI Subject needs internet first time — try Brush")}}
+    else{aid=0;toast(isSky?"Using standard Sky mask":"AI needs internet first time — using standard mask")}
   }finally{aiBusy=false}
   addingMask=false;
-  const t=data?kind:5,shape={t,p:[.5,.5,.8,.5],v:null,pts:[],fe:isPerson?25:30,aid};
+  const t=isSky?6:data?kind:5,shape={t,p:[.5,.5,.8,.5],v:null,pts:[],fe:isPerson?25:isSky?20:30,aid};
   if(op&&state.M[sel]){setMask({parts:[...state.M[sel].parts,{...shape,op}]});op=null;overlay=true;push();return}
   sel=state.M.length;overlay=true;
   edit({M:[...state.M,{...shape,inv:false,ex:30,co:0,sa:0,wa:0,hi:0,sh:0,ti:0,am:100,off:false,parts:[]}]});
 }
-[7,5,6,2,0,1,3,4].forEach(t=>{const k=kinds[t];tap(add,(t===7||t===5?"✦ ":"+ ")+k,()=>{
+[7,5,6,2,0,1,3,4].forEach(t=>{const k=kinds[t];tap(add,(t>=5?"✦ ":"+ ")+k,()=>{
   if(!image)return;
-  if(t===7||t===5){addAIMask(t);return}
+  if(t>=5){addAIMask(t);return}
   addingMask=false;
   const shape={t,p:t===0?[.5,.1,.5,.7]:[.5,.5,.8,.5],v:null,pts:[],fe:50};
   if(op&&state.M[sel]){setMask({parts:[...state.M[sel].parts,{...shape,op}]});op=null;overlay=true;push();return}
@@ -766,13 +835,14 @@ function auto(m,px){
   for(let pass=0;pass<1+m.fe/25;pass++){const next=new Float32Array(N);for(let i=0;i<N;i++){let t=out[i],n=1;near(i,j=>{t+=out[j];n++});next[i]=t/n}out=next}
   return out;
 }
+const brushCv=el("canvas");brushCv.width=brushCv.height=256;
+const brushCtx=brushCv.getContext("2d",{willReadFrequently:true});
 function part(m){
   const out=new Float32Array(65536),W=canvas.width,H=canvas.height,soft=.02+m.fe/100*.98;
   const px=base.getContext("2d",{willReadFrequently:true}).getImageData(0,0,256,256).data;
-  if(m.t===7||m.t===5){if(m.aid){const hit=aiMasks.get(geo.slice(geo.indexOf(","))+":"+m.aid);if(hit)return hit}if(m.t===7)return auto({...m,t:5},px)}
-  if(m.t>4)return auto(m,px);
+  if(m.t>=5){if(m.aid){const hit=aiMasks.get(geo.slice(geo.indexOf(","))+":"+m.aid);if(hit)return hit}if(m.t===7)return auto({...m,t:5},px);return auto(m,px)}
   if(m.t===2){
-    const c=el("canvas");c.width=c.height=256;const x=c.getContext("2d");
+    const x=brushCtx;x.clearRect(0,0,256,256);
     const r=(.03+m.fe/100*.07)*Math.min(W,H);
     for(const [u,v,er] of m.pts){
       x.save();x.globalCompositeOperation=er?"destination-out":"source-over";x.translate(u*256,v*256);x.scale(r/W*256,r/H*256);
@@ -1046,13 +1116,24 @@ canvas.addEventListener("pointerdown",e=>{
   edit({H:[...state.H,[u,v,r/Math.min(canvas.width,canvas.height)]]});
 },true);
 // export
-const exBox=mkp("div"),exInfo=mkp("p",null);exInfo.style.cssText="font-size:12px;color:var(--mute)";
-function optionChips(label,list,set,initial){mkp("p",exBox,label).style.cssText="font-size:12px;margin:6px 0 2px";const bar=mkp("div",exBox);bar.className="bar";
-  list.forEach(([text,value])=>{const b=mkp("button",bar,text);b.setAttribute("aria-pressed",value===initial);b.onclick=()=>{set(value);[...bar.children].forEach(o=>o.setAttribute("aria-pressed",o===b))}})}
-optionChips("Size (long edge)",[["Full",2560],["1600 px",1600],["1080 px",1080]],v=>exportEdge=v,2560);
-optionChips("JPEG quality",[["High",.95],["Medium",.85],["Small",.7]],v=>exportQuality=v,.95);
-const updateExInfo=()=>{if(image&&fileInfo){const {cw,ch}=dims(exportEdge);exInfo.textContent=`${fileInfo} · export ${cw} × ${ch}`}};
-exBox.append(exInfo);card("Export",exBox);
+const exBox=mkp("div"),exInfo=mkp("p",null);exInfo.style.cssText="font-size:12px;color:var(--mute);margin:8px 0 0";
+function optionChips(label,list,set,initial){const lbl=mkp("p",exBox,label);lbl.style.cssText="font-size:12px;margin:6px 0 2px;color:var(--sub)";const bar=mkp("div",exBox);bar.className="bar";
+  list.forEach(([text,value])=>{const b=mkp("button",bar,text);b.setAttribute("aria-pressed",value===initial);b.onclick=()=>{set(value);[...bar.children].forEach(o=>o.setAttribute("aria-pressed",o===b))}});return [lbl,bar]}
+const fmtExt=f=>f==="image/png"?"png":f==="image/webp"?"webp":"jpg";
+const fmtName=f=>f==="image/png"?"PNG":f==="image/webp"?"WebP":"JPEG";
+optionChips("Size (long edge)",[["Full",2560],["1600 px",1600],["1080 px",1080]],v=>{exportEdge=v;updateExInfo()},2560);
+optionChips("Format",[["JPEG","image/jpeg"],["PNG","image/png"],["WebP","image/webp"]],v=>{exportFmt=v;const hideQ=v==="image/png";qLbl.hidden=qBar.hidden=hideQ;updateExInfo()},"image/jpeg");
+const [qLbl,qBar]=optionChips("Quality",[["High",.95],["Medium",.85],["Small",.7]],v=>exportQuality=v,.95);
+const exNameLbl=mkp("p",exBox,"Filename");exNameLbl.style.cssText="font-size:12px;margin:8px 0 3px;color:var(--sub)";
+const exName=mkp("input",exBox);exName.id="ex-name";exName.type="text";exName.placeholder="mayago-edit";exName.setAttribute("aria-label","Export filename");exName.style.cssText="width:100%;min-height:38px;padding:8px 11px;border-radius:10px;background:var(--well);color:var(--ink);border:1px solid var(--hair);font:13px/1 inherit";
+const updateExInfo=()=>{if(image&&fileInfo){const {cw,ch}=dims(exportEdge);exInfo.textContent=`${fileInfo} · export ${cw} × ${ch} ${fmtName(exportFmt)}`}};
+exBox.append(exInfo);
+const draftsSec=mkp("div",exBox);draftsSec.id="drafts-sec";
+const draftsHdr=mkp("div",draftsSec);draftsHdr.className="mask-hdr";
+const draftsLbl=mkp("span",draftsHdr,"RECENT DRAFTS");draftsLbl.className="mask-lbl";
+const clearBtn=mkp("button",draftsHdr,"Clear session");clearBtn.id="clear-session";clearBtn.onclick=()=>clearSession();
+const draftsStrip=mkp("div",draftsSec);draftsStrip.id="drafts-strip";
+card("Export",exBox);
 document.addEventListener("click",()=>setTimeout(updateExInfo));
 pickColor(0);
 document.querySelector(".stage").append($("compare"));
@@ -1123,12 +1204,62 @@ canvas.onpointermove=a=>{
   pts.set(a.pointerId,a);place();
 };
 canvas.onpointerup=canvas.onpointercancel=a=>{pts.delete(a.pointerId);cancelHold()};
-const idbOpen=()=>new Promise((res,rej)=>{try{const r=indexedDB.open("mayago-db",1);r.onupgradeneeded=()=>r.result.createObjectStore("session");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(err){rej(err)}});
-async function idbPut(k,v){try{const db=await idbOpen();await new Promise((res,rej)=>{const tx=db.transaction("session","readwrite");tx.objectStore("session").put(v,k);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});db.close()}catch{}}
-async function idbGet(k){try{const db=await idbOpen();const v=await new Promise((res,rej)=>{const tx=db.transaction("session","readonly"),rq=tx.objectStore("session").get(k);rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error)});db.close();return v}catch{return null}}
-let saveTimer=0;
-const saveEdits=()=>{if(!image)return;clearTimeout(saveTimer);saveTimer=setTimeout(()=>idbPut("edits",JSON.parse(JSON.stringify(state))),400)};
-async function loadFile(f,savedState){
+const idbOpen=()=>new Promise((res,rej)=>{try{const r=indexedDB.open("mayago-db",2);r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains("session"))db.createObjectStore("session");if(!db.objectStoreNames.contains("drafts"))db.createObjectStore("drafts",{keyPath:"id"})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(err){rej(err)}});
+async function idbOp(store,mode,fn){try{const db=await idbOpen();const out=await new Promise((res,rej)=>{const tx=db.transaction(store,mode),st=tx.objectStore(store),rq=fn(st);if(rq&&typeof rq.onsuccess!=="undefined"){rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error)}else{tx.oncomplete=()=>res(true);tx.onerror=()=>rej(tx.error)}});db.close();return out}catch{return null}}
+const idbPut=(k,v)=>idbOp("session","readwrite",st=>{st.put(v,k)});
+const idbGet=k=>idbOp("session","readonly",st=>st.get(k));
+const idbDel=k=>idbOp("session","readwrite",st=>{st.delete(k)});
+const draftPut=d=>idbOp("drafts","readwrite",st=>{st.put(d)});
+const draftDel=id=>idbOp("drafts","readwrite",st=>{st.delete(id)});
+const draftAll=async()=>((await idbOp("drafts","readonly",st=>st.getAll()))||[]).sort((a,b)=>(b.updated||0)-(a.updated||0));
+let saveTimer=0,curDraftId=null,curBlob=null,curMeta=null;
+function makeThumb(){
+  if(!image||!canvas.width)return "";
+  try{const t=document.createElement("canvas"),s=96/Math.max(canvas.width,canvas.height);t.width=Math.max(1,Math.round(canvas.width*s));t.height=Math.max(1,Math.round(canvas.height*s));t.getContext("2d").drawImage(canvas,0,0,t.width,t.height);return t.toDataURL("image/jpeg",.72)}catch{return ""}
+}
+async function pruneDrafts(){
+  const all=await draftAll();
+  for(const old of all.slice(6))await draftDel(old.id);
+}
+async function saveDraftNow(){
+  if(!image||!curBlob||!curDraftId)return;
+  const edits=JSON.parse(JSON.stringify(state)),thumb=makeThumb();
+  await idbPut("edits",edits);
+  await idbPut("draftId",curDraftId);
+  await draftPut({id:curDraftId,blob:curBlob,name:curMeta.name,size:curMeta.size,type:curMeta.type,thumb,edits,updated:Date.now()});
+  await pruneDrafts();
+  renderDrafts();
+}
+const saveEdits=()=>{if(!image)return;clearTimeout(saveTimer);saveTimer=setTimeout(saveDraftNow,650)};
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&saveTimer){clearTimeout(saveTimer);saveTimer=0;saveDraftNow()}});
+addEventListener("pagehide",()=>{if(saveTimer){clearTimeout(saveTimer);saveTimer=0;saveDraftNow()}});
+async function renderDrafts(){
+  const list=await draftAll();
+  draftsLbl.textContent=list.length?`RECENT DRAFTS · ${list.length}/6`:"RECENT DRAFTS";
+  draftsStrip.replaceChildren(...list.map(d=>{
+    const wrap=document.createElement("div");wrap.className="draft-card"+(d.id===curDraftId?" active":"");
+    const im=document.createElement("img");im.src=d.thumb||"";im.alt=d.name||"Draft";im.style.cursor="pointer";
+    wrap.onclick=()=>{if(!d.blob)return;const f=new File([d.blob],d.name||"photo.jpg",{type:d.type||d.blob.type||"image/jpeg"});loadFile(f,d.edits||zero(),d.id)};
+    const del=document.createElement("button");del.className="draft-del";del.textContent="×";del.setAttribute("aria-label","Delete draft");
+    del.onclick=async ev=>{ev.stopPropagation();await draftDel(d.id);if(d.id===curDraftId)curDraftId=null;renderDrafts();toast("Draft removed")};
+    wrap.append(im,del);return wrap;
+  }));
+}
+async function clearSession(){
+  if(!image&&!curDraftId){toast("No active session");return}
+  if(!confirm("Close the current photo and clear the active session? Your saved drafts stay available."))return;
+  clearTimeout(saveTimer);
+  await idbDel("photo");await idbDel("edits");await idbDel("draftId");
+  image=null;curBlob=null;curMeta=null;curDraftId=null;geo="";fileInfo="";baseName="mayago-edit";if(typeof exName!=="undefined")exName.value="";
+  wbPicking=false;wbBtn.setAttribute("aria-pressed","false");focusPicking=false;focusBtn.disabled=true;focusBtn.setAttribute("aria-pressed","false");splitMode=false;splitPos=.5;brushRing.hidden=true;healRing.hidden=true;
+  state=zero();hist=[zero()];head=0;depthData=null;depthGeo="";aiMasks.clear();activeLook=null;syncLookBar();
+  canvas.hidden=true;document.body.classList.remove("loaded","open","masking");cards.forEach(c=>c.hidden=true);
+  [...tabs.children].forEach(b=>b.setAttribute("aria-pressed",false));
+  cmp.disabled=$("save").disabled=true;if($("split-btn")){$("split-btn").disabled=true;$("split-btn").setAttribute("aria-pressed","false")}
+  $("file-meta").textContent="";exInfo.textContent="";$("result").hidden=true;
+  renderDrafts();toast("Session cleared");
+}
+async function loadFile(f,savedState,draftId){
   if(!f)return;
   const url=URL.createObjectURL(f),img=new Image();
   try{
@@ -1136,13 +1267,14 @@ async function loadFile(f,savedState){
     if(imgUrl)URL.revokeObjectURL(imgUrl);imgUrl=url;
     if(imgTex)gl.deleteTexture(imgTex);imgTex=gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D,imgTex);texParams();
-    geo="";image=img;cropping=false;fileInfo=`${f.name} · ${img.width} × ${img.height} · ${(f.size/1048576).toFixed(1)} MB`;$("file-meta").textContent=`${img.width} × ${img.height}`;document.querySelectorAll("#side input").forEach(i=>i.disabled=false);Z=1;X=Y=0;place();
+    geo="";image=img;cropping=false;curBlob=f;curMeta={name:f.name,size:f.size,type:f.type};curDraftId=draftId||("d-"+Date.now());
+    baseName=(f.name||"photo").replace(/\.[^.]+$/,"").replace(/[\\/:*?"<>|]+/g,"-").slice(0,48)+"-mayago";if(typeof exName!=="undefined")exName.value=baseName;fileInfo=`${f.name} · ${img.width} × ${img.height} · ${(f.size/1048576).toFixed(1)} MB`;$("file-meta").textContent=`${img.width} × ${img.height}`;document.querySelectorAll("#side input").forEach(i=>i.disabled=false);Z=1;X=Y=0;place();
     const baseState=zero(),next=savedState?Object.assign(baseState,savedState,{CV:{...baseState.CV,...(savedState.CV||{})},CG:{...baseState.CG,...(savedState.CG||{})}}):baseState;
     state=next;hist=[JSON.parse(JSON.stringify(next))];head=0;
     canvas.hidden=false;document.body.classList.add("loaded");$("msg").textContent="";cmp.disabled=$("save").disabled=false;splitMode=false;splitPos=.5;wbPicking=false;wbBtn.setAttribute("aria-pressed","false");focusPicking=false;focusBtn.disabled=true;focusBtn.setAttribute("aria-pressed","false");depthData=null;depthGeo="";aiMasks.clear();activeLook=null;syncLookBar();if($("split-btn")){$("split-btn").disabled=false;$("split-btn").setAttribute("aria-pressed","false")}
     sync();addingMask=false;op=null;maskUI();if(typeof single==="function")single();updateExInfo();
-    if(!savedState){idbPut("photo",{blob:f,name:f.name,size:f.size,type:f.type});idbPut("edits",JSON.parse(JSON.stringify(state)))}
-    else toast("Session restored");
+    idbPut("photo",{blob:f,name:f.name,size:f.size,type:f.type});
+    if(!savedState){saveDraftNow()}else{idbPut("draftId",curDraftId);renderDrafts();toast("Session restored")}
   }catch{URL.revokeObjectURL(url);$("msg").textContent="That file couldn’t be opened. Try a JPEG or PNG photo."}
 }
 $("file").onchange=ev=>{const f=ev.target.files[0];ev.target.value="";loadFile(f)};
@@ -1156,13 +1288,22 @@ $("save").onclick=()=>{
   const scale=Math.min(1,exportEdge/Math.max(canvas.width,canvas.height)),out=document.createElement("canvas");
   out.width=Math.round(canvas.width*scale);out.height=Math.round(canvas.height*scale);out.getContext("2d").drawImage(canvas,0,0,out.width,out.height);
   overlay=prevOverlay;render();
-  out.toBlob(async blob=>{
-    const file=new File([blob],"edited-photo.jpg",{type:"image/jpeg"});
-    if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(err){if(err.name==="AbortError")return}}
-    const r=new FileReader();
-    r.onload=()=>{$("result").src=r.result;$("result").hidden=false;$("msg").textContent="Press and hold the picture below to save it."};
-    r.readAsDataURL(blob);
-  },"image/jpeg",exportQuality);
+  const safeBase=(exName.value.trim()||baseName||"mayago-edit").replace(/[\\/:*?"<>|]+/g,"-").replace(/\.[^.]+$/,"");
+  const finish=(blob,mime)=>{
+    const fileName=`${safeBase}.${fmtExt(mime)}`,file=new File([blob],fileName,{type:mime});
+    const kb=Math.round(blob.size/1024),sz=kb>1024?(kb/1024).toFixed(1)+" MB":kb+" KB";
+    (async()=>{
+      if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});toast(`Exported ${fileName} (${sz})`);return}catch(err){if(err.name==="AbortError")return}}
+      if(!/iPhone|iPad|iPod/i.test(navigator.userAgent)){const a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=fileName;a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);toast(`Saved ${fileName} (${sz})`);return}
+      const r=new FileReader();
+      r.onload=()=>{$("result").src=r.result;$("result").hidden=false;$("msg").textContent="Press and hold the picture below to save it."};
+      r.readAsDataURL(blob);
+    })();
+  };
+  out.toBlob(blob=>{
+    if(blob)finish(blob,exportFmt);
+    else out.toBlob(fb=>{if(fb){toast("WebP not supported — exported JPEG");finish(fb,"image/jpeg")}},"image/jpeg",exportQuality);
+  },exportFmt,exportFmt==="image/png"?undefined:exportQuality);
 };
 if(gl){setup()}else{$("msg").textContent="This browser can’t run the editor. Open it in Safari.";$("file").disabled=true}
 canvas.addEventListener("webglcontextlost",ev=>{ev.preventDefault();$("msg").textContent="The phone ran low on memory. Reload the page."});
@@ -1284,7 +1425,7 @@ function curveMode(){
 if(matchMedia("(min-width:900px)").matches){show(1);document.body.classList.add("open");single()}
 document.addEventListener("click",()=>setTimeout(()=>{curveMode();if(!healActive())healRing.hidden=true;if(!image||active()?.t!==2||maskBox.closest(".card").hidden)brushRing.hidden=true}));
 addEventListener("resize",curveMode);
-(async()=>{if(!gl||image)return;const p=await idbGet("photo");if(!p?.blob||image)return;const e=await idbGet("edits");if(image)return;const f=new File([p.blob],p.name||"photo.jpg",{type:p.type||p.blob.type||"image/jpeg"});loadFile(f,e||zero())})();
+(async()=>{renderDrafts();if(!gl||image)return;const p=await idbGet("photo");if(!p?.blob||image)return;const [e,did]=await Promise.all([idbGet("edits"),idbGet("draftId")]);if(image)return;const f=new File([p.blob],p.name||"photo.jpg",{type:p.type||p.blob.type||"image/jpeg"});loadFile(f,e||zero(),did||("d-"+Date.now()))})();
 </script>
 </body>
 </html>

@@ -1,0 +1,8 @@
+# Local agent skills & editor tooling
+.agents/
+
+# OS / archive clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+*.zip
