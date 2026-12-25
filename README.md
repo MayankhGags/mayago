@@ -23,7 +23,7 @@ A free, open-source, mobile-first, non-destructive photo editor for **iPhone, An
 - `app.js` — WebGL shader pipeline, masking, gestures, drafts, export
 - `ai.js` — Lazy-loaded on-device AI segmentation, depth, sky, auto-enhance & color match
 - `sw.js` — Network-first Service Worker for instant updates + offline use
-- `manifest.webmanifest`, `icon-180.png`, `icon-512.png` — PWA manifest & icons
+- `manifest.webmanifest`, `icon-180.png`, `icon-512.jpg` — PWA manifest & icons
 
 ## Limitations
 - Optional **AI Person**, **AI Subject**, and **AI Depth** models download from CDN on first use (never precached in `sw.js`).

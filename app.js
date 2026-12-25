@@ -31,6 +31,8 @@ function heal(c,[u,v,rr]){
   x.drawImage(patch,cx-d/2,cy-d/2);
 }
 const PREVIEW_EDGE=1280;
+const geomCv=document.createElement("canvas");
+const geomCtx=geomCv.getContext("2d",{willReadFrequently:true});
 function dims(maxEdge){
   const W=state.r%2?image.height:image.width,H=state.r%2?image.width:image.height;
   const ratio=[W/H,1,4/5,16/9,4/3,3/4,3/2,2/3,9/16,5/4][state.a],w=Math.min(W,H*ratio),h=w/ratio,cr=cropping?[0,0,1,1]:state.CR,k=Math.min(1,maxEdge/Math.max(w*cr[2],h*cr[3]));
@@ -40,15 +42,15 @@ function geom(maxEdge=PREVIEW_EDGE){
   const key=`${maxEdge},${state.r},${state.f},${state.a},${state.O},${cropping},${state.CR},${state.H.join(";")}`;if(key===geo)return;geo=key;
   const {w,h,cr,k,cw,ch}=dims(maxEdge);
   canvas.width=cw;canvas.height=ch;
-  const small=document.createElement("canvas");small.width=cw;small.height=ch;
-  const x=small.getContext("2d");
-  x.save();x.translate(small.width/2+(.5-cr[0]-cr[2]/2)*w*k,small.height/2+(.5-cr[1]-cr[3]/2)*h*k);const t=state.O*Math.PI/1200,fill=Math.cos(t)+Math.abs(Math.sin(t))*Math.max(w/h,h/w);
+  if(geomCv.width!==cw||geomCv.height!==ch){geomCv.width=cw;geomCv.height=ch}else{geomCtx.clearRect(0,0,cw,ch)}
+  const x=geomCtx;
+  x.save();x.translate(cw/2+(.5-cr[0]-cr[2]/2)*w*k,ch/2+(.5-cr[1]-cr[3]/2)*h*k);const t=state.O*Math.PI/1200,fill=Math.cos(t)+Math.abs(Math.sin(t))*Math.max(w/h,h/w);
   x.scale(fill,fill);x.rotate(t);x.scale(state.f?-k:k,k);x.rotate(state.r*Math.PI/2);
   x.drawImage(image,-image.width/2,-image.height/2);x.restore();
-  for(const spot of cropping?[]:state.H)heal(small,spot);
-  baseCtx.drawImage(small,0,0,256,256);basePx=null;basePxGeo="";
+  for(const spot of cropping?[]:state.H)heal(geomCv,spot);
+  baseCtx.drawImage(geomCv,0,0,256,256);basePx=null;basePxGeo="";
   gl.viewport(0,0,canvas.width,canvas.height);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,small);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,geomCv);
 }
 let state=zero(),hist=[zero()],head=0,image=null,imgTex=null,imgUrl=null;
 const perspUv=(u,v,s=state)=>{

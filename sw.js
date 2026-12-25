@@ -1,4 +1,4 @@
-const CACHE = "mayago-v28";
+const CACHE = "mayago-v29";
 const ASSETS = [
   "./",
   "./index.html",
@@ -7,7 +7,7 @@ const ASSETS = [
   "./ai.js",
   "./manifest.webmanifest",
   "./icon-180.png",
-  "./icon-512.png",
+  "./icon-512.jpg",
 ];
 
 self.addEventListener("install", (ev) => {
