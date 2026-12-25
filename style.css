@@ -205,8 +205,33 @@ body.all #more{align-self:flex-end}
 #result{position:fixed;inset:0;margin:auto;max-width:94%;max-height:80%;border-radius:14px;z-index:20;box-shadow:0 0 0 100vmax rgba(14,14,16,.96),0 24px 64px rgba(0,0,0,.7)}
 main:has(#result:not([hidden]))::after{content:"Press and hold to save. Tap to close.";position:fixed;z-index:21;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom,0px));text-align:center;font-size:13px;color:var(--sub)}
 [hidden]{display:none!important}
+@media (max-width:899px){
+  main{display:block;position:relative;height:100dvh;max-width:520px;margin:auto;overflow:hidden;background:#08080a}
+  main>.bar{position:absolute;top:0;left:0;right:0;z-index:12;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 6px;gap:6px;pointer-events:none;background:linear-gradient(180deg,rgba(8,8,10,.62),rgba(8,8,10,0))}
+  main>.bar>*{pointer-events:auto}
+  main>.bar button,main>.bar label.pick{width:38px;height:38px;min-height:38px;background:rgba(20,20,26,.62);border:1px solid rgba(255,255,255,.13);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  #save{background:rgba(242,242,244,.94);color:#0e0e10}
+  .stage{position:absolute;inset:0;margin:0;border:0;border-radius:0;background:#08080a;box-shadow:none;z-index:1}
+  .stage canvas#cv{border-radius:0;box-shadow:none;inset:calc(48px + env(safe-area-inset-top,0px)) 0 calc(74px + env(safe-area-inset-bottom,0px)) 0}
+  body.open:not(.all) .stage canvas#cv,body.sliding .stage canvas#cv{inset:calc(48px + env(safe-area-inset-top,0px)) 0 calc(126px + env(safe-area-inset-bottom,0px)) 0}
+  #tone{inset:calc(52px + env(safe-area-inset-top,0px)) 10px calc(134px + env(safe-area-inset-bottom,0px)) 10px;width:auto;height:auto}
+  #quick{position:absolute;top:calc(56px + env(safe-area-inset-top,0px));right:10px;z-index:11;flex-direction:column;gap:7px;padding:0;pointer-events:none}
+  #quick button,#compare{width:38px;height:38px;min-height:38px;pointer-events:auto;background:rgba(20,20,26,.58);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 4px 12px rgba(0,0,0,.32)}
+  #side{position:absolute;left:0;right:0;bottom:calc(126px + env(safe-area-inset-bottom,0px));z-index:10;max-height:35dvh;padding:0 12px 6px;border-radius:18px 18px 0 0;background:linear-gradient(180deg,rgba(18,18,23,.62),rgba(12,12,16,.82));border-top:1px solid rgba(255,255,255,.12);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:none}
+  #grab{height:22px;margin:0 -12px;background:transparent}
+  #histo{height:48px;margin-bottom:6px;background:rgba(8,8,10,.45)}
+  #side .ruler{height:46px;background:rgba(10,10,14,.55)}
+  body.masking #side{max-height:34dvh}
+  #acts{position:absolute;left:8px;right:8px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:11;height:48px;padding:2px 6px;border-radius:14px;background:rgba(16,16,21,.72);border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+  #acts button{min-height:42px;padding:4px 8px}
+  #dock{position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:14;margin:0;padding:5px;border-radius:26px;background:rgba(16,16,21,.8);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 10px 28px rgba(0,0,0,.45)}
+  #tabs button{min-height:44px;padding:6px 9px}
+  #more{width:44px;height:44px}
+  body.all #dock{z-index:15;padding:12px}
+  body.all .stage canvas#cv{inset:calc(52px + env(safe-area-inset-top,0px)) 0 calc(250px + env(safe-area-inset-bottom,0px)) 0}
+}
 @media (max-height:740px){#side:has(.card:not([hidden]) #tone),#side:has(.card:not([hidden]) #wheel){max-height:38dvh}#wheel{width:125px!important}}
-@media (max-height:700px){main>.bar{padding:calc(6px + env(safe-area-inset-top,0px)) 12px 6px}#quick{padding:6px 12px}#histo{height:44px;margin-bottom:6px}#side{max-height:44dvh}body.masking #side{max-height:36dvh}.ruler{height:48px}#tabs button{min-height:44px;padding:6px 9px}#dock{padding:5px;margin:4px 10px calc(6px + env(safe-area-inset-bottom,0px))}}
+@media (max-height:700px){main>.bar{padding:calc(6px + env(safe-area-inset-top,0px)) 12px 6px}#quick{padding:0}#histo{height:42px;margin-bottom:4px}#side{max-height:36dvh}body.masking #side{max-height:34dvh}#side .ruler{height:42px}#tabs button{min-height:42px;padding:5px 8px}#dock{padding:4px;bottom:calc(6px + env(safe-area-inset-bottom,0px))}}
 @media (min-width:900px){
   #grab{display:none}
   body.masking #side{max-height:none;padding:16px}
@@ -231,34 +256,9 @@ main:has(#result:not([hidden]))::after{content:"Press and hold to save. Tap to c
   body.all #tabs{grid-template-columns:repeat(5,1fr);gap:4px}
   .ruler{height:52px}
 }
-@media (max-width:899px){
-  main{display:block;position:relative;height:100dvh;max-width:520px;margin:auto;overflow:hidden;background:#08080a}
-  main>.bar{position:absolute;top:0;left:0;right:0;z-index:12;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 6px;gap:6px;pointer-events:none;background:linear-gradient(180deg,rgba(8,8,10,.62),rgba(8,8,10,0))}
-  main>.bar>*{pointer-events:auto}
-  main>.bar button,main>.bar label.pick{width:38px;height:38px;min-height:38px;background:rgba(20,20,26,.62);border:1px solid rgba(255,255,255,.13);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 4px 14px rgba(0,0,0,.35)}
-  #save{background:rgba(242,242,244,.94);color:#0e0e10}
-  .stage{position:absolute;inset:0;margin:0;border:0;border-radius:0;background:#08080a;box-shadow:none;z-index:1}
-  .stage canvas#cv{border-radius:0;box-shadow:none;inset:calc(48px + env(safe-area-inset-top,0px)) 0 calc(74px + env(safe-area-inset-bottom,0px)) 0}
-  body.open:not(.all) .stage canvas#cv{inset:calc(48px + env(safe-area-inset-top,0px)) 0 calc(126px + env(safe-area-inset-bottom,0px)) 0}
-  body.sliding .stage canvas#cv{inset:calc(48px + env(safe-area-inset-top,0px)) 0 calc(126px + env(safe-area-inset-bottom,0px)) 0}
-  #quick{position:absolute;top:calc(56px + env(safe-area-inset-top,0px));right:10px;z-index:11;flex-direction:column;gap:7px;padding:0;pointer-events:none}
-  #quick button,#compare{width:38px;height:38px;min-height:38px;pointer-events:auto;background:rgba(20,20,26,.58);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 4px 12px rgba(0,0,0,.32)}
-  #side{position:absolute;left:0;right:0;bottom:calc(126px + env(safe-area-inset-bottom,0px));z-index:10;max-height:35dvh;padding:0 12px 6px;border-radius:18px 18px 0 0;background:linear-gradient(180deg,rgba(18,18,23,.62),rgba(12,12,16,.82));border-top:1px solid rgba(255,255,255,.12);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:none}
-  #grab{height:22px;margin:0 -12px;background:transparent}
-  #histo{height:48px;margin-bottom:6px;background:rgba(8,8,10,.45)}
-  #side .ruler{height:46px;background:rgba(10,10,14,.55)}
-  body.masking #side{max-height:34dvh}
-  #acts{position:absolute;left:8px;right:8px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:11;height:48px;padding:2px 6px;border-radius:14px;background:rgba(16,16,21,.72);border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
-  #acts button{min-height:42px;padding:4px 8px}
-  #dock{position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:14;margin:0;padding:5px;border-radius:26px;background:rgba(16,16,21,.8);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 10px 28px rgba(0,0,0,.45)}
-  #tabs button{min-height:44px;padding:6px 9px}
-  #more{width:44px;height:44px}
-  body.all #dock{z-index:15;padding:12px}
-  body.all .stage canvas#cv{inset:calc(52px + env(safe-area-inset-top,0px)) 0 calc(250px + env(safe-area-inset-bottom,0px)) 0}
-}
 /* LR-style slider focus mode: only the active slider stays opaque while dragging */
-main>.bar,#quick,#acts,#dock,#grab,#histo,#clip-hint,.pick-row,#mask-layers-sec,#mask-add-wrap,#mask-hint,#mask-ctl .bar.scroll,#look-cats,#preset-strip,#presets,#reset,#crop,#mix,#ai-set-panel,.card>.bar,.row,#look-amt-wrap{transition:opacity 150ms var(--ease)}
-body.sliding main>.bar,body.sliding #quick,body.sliding #acts,body.sliding #dock,body.sliding #grab,body.sliding #histo,body.sliding #clip-hint,body.sliding .pick-row,body.sliding #mask-layers-sec,body.sliding #mask-add-wrap,body.sliding #mask-hint,body.sliding #mask-ctl .bar.scroll,body.sliding #look-cats,body.sliding #preset-strip,body.sliding #presets,body.sliding #reset,body.sliding #crop,body.sliding #mix,body.sliding #ai-set-panel,body.sliding .card>.bar,body.sliding .row:not(.is-sliding),body.sliding #look-amt-wrap:not(.is-sliding){opacity:.06!important;pointer-events:none}
+main>.bar,#quick,#acts,#dock,#grab,#histo,#clip-hint,.pick-row,#mask-layers-sec,#mask-add-wrap,#mask-hint,#mask-ctl .bar.scroll,#mask-handles,#split-tags,#look-cats,#preset-strip,#presets,#reset,#crop,#mix,#ai-set-panel,.card>.bar,.row,#look-amt-wrap{transition:opacity 150ms var(--ease)}
+body.sliding main>.bar,body.sliding #quick,body.sliding #acts,body.sliding #dock,body.sliding #grab,body.sliding #histo,body.sliding #clip-hint,body.sliding .pick-row,body.sliding #mask-layers-sec,body.sliding #mask-add-wrap,body.sliding #mask-hint,body.sliding #mask-ctl .bar.scroll,body.sliding #mask-handles,body.sliding #split-tags,body.sliding #look-cats,body.sliding #preset-strip,body.sliding #presets,body.sliding #reset,body.sliding #crop,body.sliding #mix,body.sliding #ai-set-panel,body.sliding .card>.bar,body.sliding .row:not(.is-sliding),body.sliding #look-amt-wrap:not(.is-sliding){opacity:.06!important;pointer-events:none}
 body.sliding #side{background:transparent!important;border-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
 body.sliding .row.is-sliding,body.sliding #look-amt-wrap.is-sliding{opacity:1!important}
 body.sliding .row.is-sliding .ruler{background:rgba(10,10,14,.58);border-color:rgba(255,255,255,.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}

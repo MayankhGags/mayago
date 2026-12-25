@@ -435,7 +435,7 @@ const lookSlider=document.createElement("input");lookSlider.id="look-amt";lookSl
 const lookOut=document.createElement("output");lookOut.textContent="100%";
 lookAmtWrap.append(lookLbl,lookSlider,lookOut);
 const syncLookBar=()=>{lookAmtWrap.hidden=!activeLook};
-const setSliding=(el,on)=>{document.body.classList.toggle("sliding",on);if(el)el.classList.toggle("is-sliding",on);else document.querySelectorAll(".is-sliding").forEach(n=>n.classList.remove("is-sliding"))};
+const setSliding=(el,on)=>{document.body.classList.toggle("sliding",on);document.querySelectorAll(".is-sliding").forEach(n=>n.classList.remove("is-sliding"));if(on&&el)el.classList.add("is-sliding")};
 addEventListener("pointerup",()=>setSliding(null,false));addEventListener("pointercancel",()=>setSliding(null,false));
 lookSlider.oninput=()=>{if(!activeLook||!image)return;const pct=+lookSlider.value;lookOut.value=pct+"%";Object.assign(state,scaleLook(activeLook,pct));render()};
 lookSlider.addEventListener("pointerdown",()=>{if(activeLook&&image)setSliding(lookAmtWrap,true)});
@@ -542,7 +542,7 @@ function scheduleThumbs(){
     const todo=cards.filter(b=>b._look&&!thumbCache.has(geo+":"+b.dataset.name));
     if(!todo.length){cards.forEach(b=>{const u=thumbCache.get(geo+":"+b.dataset.name);if(u){const i=b.querySelector("i");if(i&&!i.dataset.th){i.style.backgroundImage=`url(${u})`;i.style.backgroundSize="cover";i.style.backgroundPosition="center";i.dataset.th="1"}}});return}
     const prevW=canvas.width,prevH=canvas.height,prevOv=overlay;
-    const tw=112,th=Math.max(56,Math.round(tw*prevH/prevW));
+    const tw=112,th=Math.min(prevH,Math.max(56,Math.round(tw*prevH/prevW)));
     const tc=document.createElement("canvas");tc.width=tw;tc.height=th;const tx=tc.getContext("2d");
     gl.viewport(0,0,tw,th);gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,tw,th);
     gl.uniform1f(U.hasDepth,0);gl.uniform1f(U.splitX,-1);gl.uniform1f(U.clipOn,0);gl.uniform3f(U.ov,0,0,0);
