@@ -435,8 +435,11 @@ const lookSlider=document.createElement("input");lookSlider.id="look-amt";lookSl
 const lookOut=document.createElement("output");lookOut.textContent="100%";
 lookAmtWrap.append(lookLbl,lookSlider,lookOut);
 const syncLookBar=()=>{lookAmtWrap.hidden=!activeLook};
+const setSliding=(el,on)=>{document.body.classList.toggle("sliding",on);if(el)el.classList.toggle("is-sliding",on);else document.querySelectorAll(".is-sliding").forEach(n=>n.classList.remove("is-sliding"))};
+addEventListener("pointerup",()=>setSliding(null,false));addEventListener("pointercancel",()=>setSliding(null,false));
 lookSlider.oninput=()=>{if(!activeLook||!image)return;const pct=+lookSlider.value;lookOut.value=pct+"%";Object.assign(state,scaleLook(activeLook,pct));render()};
-lookSlider.onchange=()=>{if(activeLook&&image)push()};
+lookSlider.addEventListener("pointerdown",()=>{if(activeLook&&image)setSliding(lookAmtWrap,true)});
+lookSlider.onchange=()=>{setSliding(lookAmtWrap,false);if(activeLook&&image)push()};
 const resetBtn=document.createElement("button");resetBtn.id="reset";resetBtn.textContent="Reset all adjustments";resetBtn.onclick=()=>{activeLook=null;activePresetName="None";syncPresetCards();syncLookBar();const {r,f,a,O,PV,PH,...clean}=zero();edit(clean)};
 card("Looks",lookCatsBar,presetStrip,lookAmtWrap,$("presets"),resetBtn);
 card("Light",$("histo"),clipHint,...rows(["e","c","h","d","w","b","m"]));
@@ -1558,9 +1561,10 @@ document.querySelectorAll("#side .row input[type=range]").forEach(input=>{
     if(input.disabled)return;
     if(e.timeStamp-lastRulerTap<300){lastRulerTap=0;setVal(0,true);return}
     lastRulerTap=e.timeStamp;ruler.setPointerCapture(e.pointerId);from={x:e.clientX,v:+input.value,moved:false};
+    setSliding(input.parentElement,true);
   };
   ruler.onpointermove=e=>{if(!from)return;const v=Math.round(Math.max(+input.min,Math.min(+input.max,from.v-(e.clientX-from.x)/3)));if(v!==+input.value){from.moved=true;setVal(v,false)}};
-  ruler.onpointerup=ruler.onpointercancel=()=>{if(from?.moved)input.dispatchEvent(new Event("change"));from=null};
+  ruler.onpointerup=ruler.onpointercancel=()=>{if(from?.moved)input.dispatchEvent(new Event("change"));from=null;setSliding(input.parentElement,false)};
   ruler.onkeydown=e=>{
     if(input.disabled)return;
     const step=e.shiftKey?10:1;

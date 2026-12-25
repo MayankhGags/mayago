@@ -1,4 +1,4 @@
-const CACHE = "mayago-v25";
+const CACHE = "mayago-v26";
 const ASSETS = [
   "./",
   "./index.html",
@@ -35,7 +35,7 @@ self.addEventListener("fetch", (ev) => {
     /\.(html|css|js)$/i.test(url.pathname);
   if (isCode) {
     ev.respondWith(
-      fetch(ev.request)
+      fetch(ev.request, { cache: "no-cache" })
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
