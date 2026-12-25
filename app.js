@@ -5,7 +5,7 @@ names.push(["A","Dehaze"],["T","Texture"],["N","Noise"],["C","Color noise"],["G"
 const colors=["Red","Orange","Yellow","Green","Aqua","Blue","Purple"];
 colors.forEach((_,i)=>names.push(["H"+i,"Hue"],["S"+i,"Saturation"],["L"+i,"Lightness"]));
 names.push(["DU","Duotone"],["GL","Glitch"],["LK","Light leak"],["TS","Tilt blur"],["PX","Pixelate"],["FR","Frame"]);
-names.push(["DX","Opacity"],["DS","Size"],["LB","Lens blur"],["LF","Focus"],["PV","Vertical"],["PH","Horizontal"]);
+names.push(["DX","Opacity"],["DS","Size"],["LB","Lens blur"],["LF","Focus"],["PV","Vertical"],["PH","Horizontal"],["DR","Drama"],["RX","Retrolux"],["MB","Motion blur"],["MA","Motion angle"]);
 let cropping=false,exportEdge=2560,exportQuality=.95,exportFmt="image/jpeg",fileInfo="",baseName="mayago-edit";
 const zero=()=>Object.assign({r:0,f:0,a:0,M:[],FS:0,DM:0,DP:[0,0],CR:[0,0,1,1],H:[],CV:{m:[[0,0],[1,1]],r:[[0,0],[1,1]],g:[[0,0],[1,1]],b:[[0,0],[1,1]],l:[[0,0],[1,1]]},CG:{s:[0,0,0],m:[0,0,0],h:[0,0,0],g:[0,0,0],bl:50,ba:0}},...names.map(([k])=>({[k]:k==="LF"?50:0})));
 const clone=o=>typeof structuredClone==="function"?structuredClone(o):JSON.parse(JSON.stringify(o));
@@ -64,7 +64,7 @@ function setup(){
   const p=gl.createProgram();
   gl.attachShader(p,sh(gl.VERTEX_SHADER,"attribute vec2 a;varying vec2 uv;void main(){uv=vec2(a.x+1.,1.-a.y)/2.;gl_Position=vec4(a,0,1);}"));
   gl.attachShader(p,sh(gl.FRAGMENT_SHADER,`precision highp float;varying vec2 uv;uniform sampler2D img;uniform float e,c,t,n,s,v,g,h,d,m,z,w,b,u,j,A,T,N,C,G;
-  float lum(vec3 a){return dot(a,vec3(.2126,.7152,.0722));}uniform vec2 cells,px;uniform vec3 mx[7];uniform float cen[7];uniform sampler2D dt;uniform float DM,DX,DS,FS;uniform vec2 dsc,dof;uniform sampler2D lt;uniform vec4 cg[4];uniform vec2 bb;uniform sampler2D mt;uniform vec4 ma[3];uniform vec4 mb[3];uniform vec3 ov;uniform float DU,GL,LK,TS,PX,FR,PV,PH,splitX,clipOn;uniform sampler2D dpMap;uniform float hasDepth,LB,LF;
+  float lum(vec3 a){return dot(a,vec3(.2126,.7152,.0722));}uniform vec2 cells,px;uniform vec3 mx[7];uniform float cen[7];uniform sampler2D dt;uniform float DM,DX,DS,FS;uniform vec2 dsc,dof;uniform sampler2D lt;uniform vec4 cg[4];uniform vec2 bb;uniform sampler2D mt;uniform vec4 ma[3];uniform vec4 mb[3];uniform vec3 ov;uniform float DU,GL,LK,TS,PX,FR,PV,PH,DR,RX,MB,MA,splitX,clipOn;uniform sampler2D dpMap;uniform float hasDepth,LB,LF;
   vec2 baseUv;
   vec3 blur(float d){vec3 a=vec3(0.);for(int i=0;i<8;i++){float t=float(i)*.785398;a+=texture2D(img,baseUv+d*px*vec2(cos(t),sin(t))).rgb;}return a/8.;}
   vec3 hsv(vec3 a){float hi=max(a.r,max(a.g,a.b)),df=hi-min(a.r,min(a.g,a.b)),o=0.;if(df>0.){o=hi==a.r?(a.g-a.b)/df:hi==a.g?(a.b-a.r)/df+2.:(a.r-a.g)/df+4.;}return vec3(fract(o/6.),hi>0.?df/hi:0.,hi);}
@@ -92,6 +92,17 @@ function setup(){
     if(PX>0.){vec2 cell=px*(1.+PX*30.);src=texture2D(img,(floor(baseUv/cell)+.5)*cell).rgb;}
     float sz=1./max(px.x,px.y);
     if(TS>0.){src=mix(src,(blur(.006*sz)+blur(.014*sz))*.5,clamp(TS*1.5,0.,1.)*smoothstep(.08,.3,abs(baseUv.y-.5)));}
+    if(MB>0.){
+      float mang=MA*3.1415926;
+      vec2 mdir=vec2(cos(mang),sin(mang))*MB*.045;
+      vec3 mbSum=src;
+      for(int i=1;i<=5;i++){
+        float mfi=float(i)/5.;
+        mbSum+=texture2D(img,clamp(baseUv+mdir*mfi,0.,1.)).rgb;
+        mbSum+=texture2D(img,clamp(baseUv-mdir*mfi,0.,1.)).rgb;
+      }
+      src=mbSum/11.;
+    }
     if(LB>0.&&hasDepth>.5){
       float dp0=texture2D(dpMap,baseUv).r;
       float coc=clamp(abs(dp0-LF)*2.2-.08,0.,1.)*LB;
@@ -126,10 +137,31 @@ function setup(){
     x=rgb(vec3(fract(o.x+.08*adj.x),clamp(o.y*(1.+adj.y)*(1.+u*(1.-o.y)),0.,1.),clamp(o.z*(1.+.4*adj.z*o.y),0.,1.)));
     x=(x-.1*A)/(1.-.1*A);x=mix(vec3(lum(x)),x,1.+.2*A);
     x=clamp(x,0.,1.);
+    if(DR>0.){
+      vec3 dBl=blur(.018*sz);
+      float dL=lum(x),bL=lum(dBl);
+      x+=(dL-bL)*DR*.85;
+      x=mix(x,x*x*(3.-2.*x),DR*.42);
+      x=mix(vec3(lum(x)),x,1.-DR*.32);
+      x-=DR*.04*(1.-smoothstep(0.,.65,bL));
+      x=clamp(x,0.,1.);
+    }
     if(G>0.){vec3 bl=clamp((blur(.007*sz)+blur(.016*sz)+blur(.028*sz)+blur(.042*sz))/4.*exp2(e),0.,1.);
     vec3 lit=1.-(1.-x)*(1.-clamp(bl*bl*1.8+bl*.3,0.,1.));x=mix(x,mix(lit,max(lit,bl),.5),G);x=mix(x,x*x*(3.-2.*x),.25*G);}
     x=mix(x,mix(vec3(.12,.06,.38),vec3(1.,.78,.38),lum(x)),DU);
     x=1.-(1.-x)*(1.-vec3(1.,.42,.12)*LK*smoothstep(.85,0.,length(baseUv-vec2(0.,.25))));
+    if(RX>0.){
+      vec3 rx=clamp(x,0.,1.);
+      rx=mix(vec3(.09,.07,.06),vec3(.96,.91,.81),rx);
+      rx*=vec3(1.+.16*RX,1.+.04*RX,1.-.18*RX);
+      float rxLeak=smoothstep(.92,0.,length(baseUv-vec2(.95,.18)))+smoothstep(.75,0.,length(baseUv-vec2(.08,.85)))*.55;
+      rx=1.-(1.-rx)*(1.-vec3(1.,.48,.16)*RX*.52*rxLeak);
+      float sx=floor(baseUv.x*cells.x*.45);
+      float sc=step(.9965,fract(sin(sx*91.7)*43758.5453))*step(.15,fract(sin(sx*17.3+floor(baseUv.y*3.))*19283.1));
+      rx+=vec3(sc*RX*.38);
+      rx*=1.-RX*.28*smoothstep(.25,.78,length(baseUv-.5));
+      x=mix(x,clamp(rx,0.,1.),RX);
+    }
     vec3 mk=texture2D(mt,baseUv).rgb;
     for(int i=0;i<3;i++){float wt=i==0?mk.r:i==1?mk.g:mk.b;x*=exp2(ma[i].x*wt);x+=(x-.5)*ma[i].y*wt;x=mix(vec3(lum(x)),x,1.+ma[i].z*wt);x*=vec3(1.+.3*ma[i].w*wt,1.-.3*mb[i].z*wt,1.-.3*ma[i].w*wt);x+=.25*wt*(mb[i].x*smoothstep(.4,1.,lum(x))+mb[i].y*(1.-smoothstep(0.,.6,lum(x))));}
     x=clamp(x,0.,1.);x=mix(x,vec3(1.,.1,.15),.5*dot(mk,ov));
@@ -158,7 +190,7 @@ function setup(){
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
-  for(const k of ["e","c","t","n","s","v","g","h","d","m","z","w","b","u","j","A","T","N","C","G","DU","GL","LK","TS","PX","FR","PV","PH","LB","LF","hasDepth","splitX","clipOn","dt","dpMap","DM","DX","DS","FS","dsc","dof","lt","cg","bb","mt","ma","mb","ov","cells","px","mx","cen"])U[k]=gl.getUniformLocation(p,k);
+  for(const k of ["e","c","t","n","s","v","g","h","d","m","z","w","b","u","j","A","T","N","C","G","DU","GL","LK","TS","PX","FR","PV","PH","DR","RX","MB","MA","LB","LF","hasDepth","splitX","clipOn","dt","dpMap","DM","DX","DS","FS","dsc","dof","lt","cg","bb","mt","ma","mb","ov","cells","px","mx","cen"])U[k]=gl.getUniformLocation(p,k);
   gl.uniform1i(U.mt,2);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());texParams();
   gl.uniform1i(U.lt,3);gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());texParams();
   gl.uniform1i(U.dpMap,5);gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());texParams();
@@ -239,7 +271,7 @@ function button(parent,label,run){
   const b=document.createElement("button");b.textContent=label;b.onclick=run;$(parent).append(b);return b;
 }
 const edit=change=>{if(!image)return;Object.assign(state,change);push()};
-let clip=null,activeLook=null;
+let clip=null,activeLook=null,activePresetName="None",activeCat="All";
 const scaleLook=(preset,pct)=>{
   const f=pct/100,out=lookOf(zero());
   for(const [k] of names)if(typeof preset[k]==="number")out[k]=Math.round(preset[k]*f);
@@ -249,12 +281,60 @@ const scaleLook=(preset,pct)=>{
 };
 const applyLook=(preset,name)=>{
   if(!image)return;
+  activePresetName=name||"None";
+  if(typeof syncPresetCards==="function")syncPresetCards();
   if(!name||name==="None"){activeLook=null;if(typeof syncLookBar==="function")syncLookBar();edit(lookOf(zero()));return}
   activeLook=preset;if(typeof lookSlider!=="undefined")lookSlider.value=100;if(typeof lookOut!=="undefined")lookOut.value="100%";if(typeof syncLookBar==="function")syncLookBar();
   edit(scaleLook(preset,100));
 };
-for(const [label,p] of [["None",{}],["Bright",{e:20,c:10,s:10}],["Warm film",{t:30,c:-10,g:30,v:-20}],["Cool",{t:-30,c:15}],["Mono",{s:-100,c:30,g:20}]])
-  button("presets",label,()=>applyLook(p,label));
+const PRESET_CATS=["All","Essential","Snapseed","Film","Cinema","Portrait","B&W","Moody","Travel","Saved"];
+const PRESETS=[
+  // Essential (LR Everyday)
+  {n:"Natural",cat:"Essential",sw:"linear-gradient(135deg,#2d3748,#8fa3b8,#e2d6c4)",p:{e:6,c:8,d:12,h:-10,u:12,j:8}},
+  {n:"Pop",cat:"Essential",sw:"linear-gradient(135deg,#0f4c81,#e85d04,#ffba08)",p:{c:20,j:24,T:18,A:12,u:24}},
+  {n:"Bright Airy",cat:"Essential",sw:"linear-gradient(135deg,#cbd5e1,#f1f5f9,#fde68a)",p:{e:28,c:-10,h:-18,d:34,w:12,t:8,s:-10,u:14}},
+  {n:"Crisp HDR",cat:"Essential",sw:"linear-gradient(135deg,#1d3557,#457b9d,#f4a261)",p:{h:-48,d:46,j:32,T:26,A:18,c:12,u:16}},
+  {n:"Clean",cat:"Essential",sw:"linear-gradient(135deg,#334155,#94a3b8,#f8fafc)",p:{e:12,c:8,t:-12,s:-18,w:18,h:-12}},
+  // Snapseed classics (real WebGL filters)
+  {n:"Retrolux",cat:"Snapseed",sw:"linear-gradient(135deg,#4e342e,#b86b35,#f5deb3)",p:{RX:78,g:22,c:-8,v:-14}},
+  {n:"Vintage",cat:"Snapseed",sw:"linear-gradient(135deg,#3e2723,#8d6e63,#e6ccb2)",p:{t:30,n:8,CV:{...zero().CV,m:[[0,.07],[.35,.36],[1,.97]]},g:30,v:-26,s:-24}},
+  {n:"Vintage II",cat:"Snapseed",sw:"linear-gradient(135deg,#264653,#6a8e8f,#e9d8a6)",p:{t:-14,n:-8,s:-28,g:24,v:-22,CV:{...zero().CV,m:[[0,.09],[.4,.4],[1,.93]]},CG:{s:[180,18,0],m:[0,0,0],h:[38,16,0],g:[0,0,0],bl:50,ba:0}}},
+  {n:"Drama",cat:"Snapseed",sw:"linear-gradient(135deg,#14171a,#3f4b56,#a3adb8)",p:{DR:75,c:12,h:-20,d:18}},
+  {n:"Motion Pan",cat:"Snapseed",sw:"linear-gradient(90deg,#0f172a,#38bdf8,#f8fafc)",p:{MB:48,MA:0,c:14,A:8}},
+  {n:"Motion Whip",cat:"Snapseed",sw:"linear-gradient(135deg,#1e1b4b,#ec4899,#fde047)",p:{MB:55,MA:25,c:16,s:12,v:-16}},
+  // Film
+  {n:"Portra 400",cat:"Film",sw:"linear-gradient(135deg,#6b5e57,#c9a992,#f3e5d0)",p:{e:10,c:-6,h:-20,d:22,t:16,n:6,s:-8,u:14,g:18,CV:{...zero().CV,m:[[0,.05],[.28,.27],[.75,.78],[1,.96]]},CG:{s:[32,12,0],m:[0,0,0],h:[38,14,0],g:[0,0,0],bl:50,ba:0}}},
+  {n:"Gold 200",cat:"Film",sw:"linear-gradient(135deg,#4a3728,#c98a3a,#fde047)",p:{t:28,c:10,h:-14,d:16,s:8,g:24,v:-14,CG:{s:[28,10,0],m:[0,0,0],h:[42,22,0],g:[0,0,0],bl:50,ba:0}}},
+  {n:"Superia",cat:"Film",sw:"linear-gradient(135deg,#1e3a34,#4a7c71,#d89a9e)",p:{t:-10,n:-12,c:14,g:22,H3:12,S3:16,CG:{s:[162,18,0],m:[0,0,0],h:[330,8,0],g:[0,0,0],bl:50,ba:0}}},
+  {n:"Ektar",cat:"Film",sw:"linear-gradient(135deg,#1d4ed8,#dc2626,#f59e0b)",p:{c:22,s:18,u:22,A:12,t:8,g:14,v:-12}},
+  {n:"Faded",cat:"Film",sw:"linear-gradient(135deg,#3f3f46,#71717a,#d4d4d8)",p:{CV:{...zero().CV,m:[[0,.1],[.3,.31],[1,.95]]},s:-16,c:-10,g:20,v:-16}},
+  // Cinema
+  {n:"Teal Orange",cat:"Cinema",sw:"linear-gradient(135deg,#0f4c5c,#1f7a8c,#f2842f)",p:{c:18,j:12,A:10,v:-14,CG:{s:[198,34,0],m:[0,0,0],h:[30,30,0],g:[0,0,0],bl:50,ba:0}}},
+  {n:"Blade Neon",cat:"Cinema",sw:"linear-gradient(135deg,#0b132b,#00b4d8,#d9048e)",p:{c:24,A:16,G:22,d:12,h:-22,v:-22,CG:{s:[188,36,-6],m:[0,0,0],h:[318,28,0],g:[0,0,0],bl:50,ba:0}}},
+  {n:"Cine Still",cat:"Cinema",sw:"linear-gradient(135deg,#14213d,#3a5a78,#ef476f)",p:{t:-22,n:-6,c:16,G:28,g:22,h:-18,v:-18}},
+  {n:"Golden Hr",cat:"Cinema",sw:"linear-gradient(135deg,#432818,#bb5a2a,#ffd166)",p:{t:40,n:10,e:6,h:-18,d:16,G:20,u:18,v:-14}},
+  {n:"Bleach",cat:"Cinema",sw:"linear-gradient(135deg,#18181b,#52525b,#9ca3af)",p:{c:34,s:-52,j:26,T:20,A:16,g:28,v:-20}},
+  // Portrait
+  {n:"Soft Glow",cat:"Portrait",sw:"linear-gradient(135deg,#5f4b44,#d8b4a0,#fff1e6)",p:{G:34,c:-12,e:12,h:-16,d:18,t:10,T:-12}},
+  {n:"Warm Skin",cat:"Portrait",sw:"linear-gradient(135deg,#6f4e37,#c68b59,#f3d5b5)",p:{t:14,n:4,d:22,h:-16,H1:-6,S1:-10,L1:12,u:12}},
+  {n:"Studio",cat:"Portrait",sw:"linear-gradient(135deg,#1f242d,#6c757d,#e9ecef)",p:{c:18,j:18,z:16,h:-18,d:14,s:-8,v:-18}},
+  // B&W
+  {n:"Classic B&W",cat:"B&W",sw:"linear-gradient(135deg,#111111,#666666,#e5e5e5)",p:{s:-100,c:22,j:12,g:16}},
+  {n:"Hi-Contrast",cat:"B&W",sw:"linear-gradient(135deg,#000000,#404040,#ffffff)",p:{s:-100,c:42,b:-24,w:22,A:18,j:18,g:20}},
+  {n:"Silver Fade",cat:"B&W",sw:"linear-gradient(135deg,#2b2b2e,#7c7c82,#d4d4d8)",p:{s:-100,c:8,g:28,v:-18,CV:{...zero().CV,m:[[0,.09],[.35,.35],[1,.93]]}}},
+  {n:"Noir",cat:"B&W",sw:"linear-gradient(135deg,#050505,#232326,#b4b4ba)",p:{s:-100,e:-12,c:38,b:-22,v:-36,g:32,G:14}},
+  // Moody
+  {n:"Dark Moody",cat:"Moody",sw:"linear-gradient(135deg,#111827,#2c3e35,#7c7a72)",p:{e:-14,c:20,s:-28,A:14,d:-16,h:-24,S3:-42,L3:-26,v:-24,CV:{...zero().CV,m:[[0,.06],[.3,.26],[1,.94]]}}},
+  {n:"Warm Forest",cat:"Moody",sw:"linear-gradient(135deg,#1e2a1b,#4a5233,#a67c52)",p:{t:22,e:-8,c:16,s:-18,H3:-22,S3:-30,L3:-18,v:-20}},
+  {n:"Rainy Blue",cat:"Moody",sw:"linear-gradient(135deg,#0f172a,#334e68,#94a3b8)",p:{t:-28,e:-6,c:14,s:-26,A:16,d:10,CG:{s:[215,28,0],m:[0,0,0],h:[205,10,0],g:[0,0,0],bl:50,ba:0}}},
+  // Travel
+  {n:"Desert Sun",cat:"Travel",sw:"linear-gradient(135deg,#1d3557,#c86d42,#f4c095)",p:{t:26,A:20,c:16,u:22,S5:20,L5:-18,S1:16}},
+  {n:"Coastal",cat:"Travel",sw:"linear-gradient(135deg,#0a9396,#94d2bd,#fefae0)",p:{e:10,t:-8,c:10,A:12,H4:-10,S4:26,L4:12,u:16}},
+  {n:"Autumn",cat:"Travel",sw:"linear-gradient(135deg,#3d1e12,#bc4b1a,#f2a900)",p:{t:24,H2:-18,S2:26,S1:24,H3:-28,S3:10,c:14,v:-12}},
+];
+const lookCatsBar=document.createElement("div");lookCatsBar.id="look-cats";lookCatsBar.className="bar scroll";
+const presetStrip=document.createElement("div");presetStrip.id="preset-strip";
+$("presets").classList.add("scroll");
 button("presets","Copy settings",()=>{if(!image)return;clip=lookOf(state);toast("Settings copied")});
 button("presets","Paste settings",()=>{if(clip){edit(clip);toast("Settings pasted")}});
 button("crop","Rotate",()=>confirmClear({r:(state.r+(state.f?3:1))%4,M:[],H:[],CR:[0,0,1,1]}));
@@ -297,7 +377,8 @@ lookAmtWrap.append(lookLbl,lookSlider,lookOut);
 const syncLookBar=()=>{lookAmtWrap.hidden=!activeLook};
 lookSlider.oninput=()=>{if(!activeLook||!image)return;const pct=+lookSlider.value;lookOut.value=pct+"%";Object.assign(state,scaleLook(activeLook,pct));render()};
 lookSlider.onchange=()=>{if(activeLook&&image)push()};
-card("Looks",$("presets"),lookAmtWrap);
+const resetBtn=document.createElement("button");resetBtn.id="reset";resetBtn.textContent="Reset all adjustments";resetBtn.onclick=()=>{activeLook=null;activePresetName="None";syncPresetCards();syncLookBar();const {r,f,a,O,PV,PH,...clean}=zero();edit(clean)};
+card("Looks",lookCatsBar,presetStrip,lookAmtWrap,$("presets"),resetBtn);
 card("Light",$("histo"),clipHint,...rows(["e","c","h","d","w","b","m"]));
 card("Color",wbBar,...rows(["t","n","s","u"]));
 const aiPrefs={delegate:"GPU",depthDevice:"webgpu",edgeRefine:true,useDepth:true};
@@ -371,7 +452,7 @@ card("Effects",aiDepthBar,aiSetPanel,...rows(["g","v","z","j","T","A","G","LB","
 card("Color mixer",mix,...rows(colors.flatMap((_,i)=>["H"+i,"S"+i,"L"+i])));
 card("Noise",...rows(["N","C"]));
 card("Crop",$("crop"),...rows(["O","PV","PH"]));
-button("presets","Auto",async()=>{
+const autoBtn=button("presets","Auto",async()=>{
   if(!image)return;
   try{
     const {analyzeAutoEnhance}=await loadAiMod();
@@ -381,11 +462,117 @@ button("presets","Auto",async()=>{
     const d=t.getImageData(0,0,64,64).data;let m=0;for(let i=0;i<d.length;i+=4)m+=(.21*d[i]+.72*d[i+1]+.07*d[i+2])/255;
     edit({e:Math.round(Math.max(-40,Math.min(40,(.46-m/4096)*100))),c:10,u:15});
   }
-});
+});autoBtn.id="auto-btn";
 let looks=[];try{looks=JSON.parse(localStorage.getItem("looks"))||[]}catch{}
-const addLook=(p,i)=>button("presets","My look "+(i+1),()=>applyLook(p,"My look "+(i+1)));
-looks.forEach(addLook);
-button("presets","Save look",()=>{if(!image)return;const p=lookOf(state);looks.push(p);addLook(p,looks.length-1);try{localStorage.setItem("looks",JSON.stringify(looks))}catch{}});
+const saveLooks=()=>{try{localStorage.setItem("looks",JSON.stringify(looks))}catch{}};
+function syncPresetCards(){
+  [...presetStrip.querySelectorAll(".preset-card")].forEach(b=>b.setAttribute("aria-pressed",b.dataset.name===activePresetName));
+}
+function renderPresetStrip(){
+  [...lookCatsBar.children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.cat===activeCat));
+  const cards=[];
+  const makeCard=(name,sw,p,onDel)=>{
+    const b=document.createElement("button");b.className="preset-card";b.dataset.name=name;
+    b.setAttribute("aria-pressed",name===activePresetName);
+    b.innerHTML=`<i style="background:${sw}"></i><span>${name}</span>`;
+    b.onclick=()=>applyLook(p,name);
+    if(onDel){
+      const x=document.createElement("span");x.className="preset-del";x.textContent="×";x.setAttribute("role","button");x.setAttribute("aria-label","Delete "+name);
+      x.onclick=ev=>{ev.stopPropagation();onDel()};
+      b.append(x);
+    }
+    cards.push(b);
+  };
+  if(activeCat==="All"||activeCat==="Essential")makeCard("None","linear-gradient(135deg,#18181b,#27272a)",{});
+  for(const pr of PRESETS)if(activeCat==="All"||pr.cat===activeCat)makeCard(pr.n,pr.sw,pr.p);
+  if(activeCat==="All"||activeCat==="Saved"){
+    looks.forEach((lk,i)=>makeCard("My look "+(i+1),"linear-gradient(135deg,#2a2a30,#f2b93b)",lk,()=>{
+      looks.splice(i,1);saveLooks();if(activePresetName==="My look "+(i+1))activePresetName="None";renderPresetStrip();toast("Look deleted");
+    }));
+  }
+  if(!cards.length){const e=document.createElement("p");e.id="presets-empty";e.textContent="No saved looks yet — tap Save look or Import JSON.";presetStrip.replaceChildren(e);return}
+  presetStrip.replaceChildren(...cards);
+}
+PRESET_CATS.forEach(cat=>{const b=document.createElement("button");b.textContent=cat;b.dataset.cat=cat;b.onclick=()=>{activeCat=cat;presetStrip.scrollLeft=0;renderPresetStrip()};lookCatsBar.append(b)});
+const addLook=()=>{if(activeCat!=="Saved"&&activeCat!=="All")activeCat="Saved";renderPresetStrip()};
+renderPresetStrip();
+button("presets","Save look",()=>{if(!image)return;const p=clone(lookOf(state));looks.push(p);addLook();saveLooks();toast("Saved as My look "+looks.length)});
+const sanitizeLook=raw=>{
+  if(!raw||typeof raw!=="object")return null;
+  const z=zero(),out={},cl=(v,lo,hi)=>Math.max(lo,Math.min(hi,Math.round(+v||0)));
+  for(const [k] of names)if(typeof raw[k]==="number"&&Number.isFinite(raw[k])&&raw[k]!==z[k])out[k]=cl(raw[k],-100,100);
+  if(raw.CV&&typeof raw.CV==="object"){
+    const cv={};let any=false;
+    for(const ch of ["m","r","g","b","l"]){
+      const pts=raw.CV[ch];
+      if(Array.isArray(pts)&&pts.length>=2&&pts.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&Number.isFinite(p[1]))){
+        const clean=pts.map(([x,y])=>[+Math.max(0,Math.min(1,x)).toFixed(3),+Math.max(0,Math.min(1,y)).toFixed(3)]);
+        if(JSON.stringify(clean)!==JSON.stringify(z.CV[ch])){cv[ch]=clean;any=true}
+      }
+    }
+    if(any)out.CV={...z.CV,...cv};
+  }
+  if(raw.CG&&typeof raw.CG==="object"){
+    const cg={s:[0,0,0],m:[0,0,0],h:[0,0,0],g:[0,0,0],bl:50,ba:0};let any=false;
+    for(const k of ["s","m","h","g"])if(Array.isArray(raw.CG[k])&&raw.CG[k].length===3){
+      cg[k]=[cl(raw.CG[k][0],0,360),cl(raw.CG[k][1],0,100),cl(raw.CG[k][2],-100,100)];
+      if(cg[k].some(v=>v!==0))any=true;
+    }
+    if(Number.isFinite(raw.CG.bl)){cg.bl=cl(raw.CG.bl,0,100);if(cg.bl!==50)any=true}
+    if(Number.isFinite(raw.CG.ba)){cg.ba=cl(raw.CG.ba,-100,100);if(cg.ba!==0)any=true}
+    if(any)out.CG=cg;
+  }
+  return Object.keys(out).length?out:null;
+};
+const packLook=p=>{
+  const clean=sanitizeLook(p);if(!clean)return "";
+  const bin=unescape(encodeURIComponent(JSON.stringify(clean)));
+  return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+};
+const unpackLook=code=>{
+  try{
+    const b64=code.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(code.length/4)*4,"=");
+    return sanitizeLook(JSON.parse(decodeURIComponent(escape(atob(b64)))));
+  }catch{return null}
+};
+let pendingLook=null;
+const checkHashLook=()=>{
+  const m=location.hash.match(/^#look=([A-Za-z0-9\-_]+)$/);if(!m)return;
+  const lk=unpackLook(m[1]);
+  try{history.replaceState(null,"",location.pathname+location.search)}catch{}
+  if(!lk){toast("Invalid shared look link");return}
+  if(image){applyLook(lk,"Shared look");toast("Shared look applied — adjust Intensity")}
+  else{pendingLook=lk;toast("Shared look ready — open a photo")}
+};
+addEventListener("hashchange",checkHashLook);
+button("presets","Share look",async()=>{
+  if(!image){toast("Open a photo first");return}
+  const code=packLook(lookOf(state));if(!code){toast("Make an edit before sharing");return}
+  const url=`${location.origin}${location.pathname}#look=${code}`;
+  if(navigator.share){try{await navigator.share({title:"MAYAGO Look",url});return}catch(err){if(err.name==="AbortError")return}}
+  try{await navigator.clipboard.writeText(url);toast("Look link copied")}
+  catch{prompt("Copy this look link:",url)}
+});
+button("presets","Export JSON",()=>{
+  const data=looks.length?looks:(image?[lookOf(state)]:[]);
+  if(!data.length){toast("Save a look or edit a photo first");return}
+  const blob=new Blob([JSON.stringify({app:"MAYAGO",version:1,looks:data},null,2)],{type:"application/json"});
+  const a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download="mayago-looks.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);
+  toast(`Exported ${data.length} look${data.length>1?"s":""}`);
+});
+const importInput=document.createElement("input");importInput.type="file";importInput.accept="application/json,.json";importInput.hidden=true;document.body.append(importInput);
+button("presets","Import JSON",()=>importInput.click());
+importInput.onchange=async ev=>{
+  const f=ev.target.files[0];ev.target.value="";if(!f)return;
+  try{
+    const parsed=JSON.parse(await f.text());
+    const arr=Array.isArray(parsed)?parsed:Array.isArray(parsed?.looks)?parsed.looks:[parsed];
+    let added=0;
+    for(const item of arr){const clean=sanitizeLook(item);if(clean){looks.push(clean);addLook(clean,looks.length-1);added++}}
+    if(!added)throw new Error("empty");
+    saveLooks();toast(`Imported ${added} look${added>1?"s":""}`);
+  }catch{toast("Could not read looks JSON")}
+};
 const cmInput=document.createElement("input");cmInput.type="file";cmInput.accept="image/*";cmInput.hidden=true;document.body.append(cmInput);
 button("presets","◎ Color match",()=>{if(!image){toast("Open a photo first");return}cmInput.click()});
 cmInput.onchange=async ev=>{
@@ -404,7 +591,6 @@ cmInput.onchange=async ev=>{
 };
 let versions=0;
 button("presets","Save version",()=>{if(!image)return;const v=clone(state);button("presets","Version "+(++versions),()=>edit(clone(v)))});
-for(const [label,p] of [["Faded",{CV:{...zero().CV,m:[[0,.09],[.3,.3],[1,.96]]},s:-15}],["Punch",{CV:{...zero().CV,m:[[0,0],[.25,.2],[.75,.8],[1,1]]},u:25}],["Vintage",{t:25,CV:{...zero().CV,m:[[0,.06],[.35,.35],[1,.98]]},g:25,v:-25,s:-20}]])button("presets",label,()=>applyLook(p,label));
 const track=(id,...c)=>$(id).style.backgroundImage=`linear-gradient(90deg,${c.join()})`;
 const hues=[0,30,55,120,180,225,285],hsl=(h,s=80,l=55)=>`hsl(${h} ${s}% ${l}%)`;
 hues.forEach((h,i)=>{
@@ -436,9 +622,9 @@ canvas.addEventListener("pointermove",ev=>{
 });
 const drop=()=>{if(grab){grab=null;push()}};
 canvas.addEventListener("pointerup",drop);canvas.addEventListener("pointercancel",drop);
-const creative=["DU","GL","LK","TS","PX","FR"];
+const creative=["DU","GL","LK","TS","PX","FR","DR","RX","MB","MA"];
 card("Creative",...rows(creative));creative.forEach(k=>$(k).min=0);
-track("DU","#2a1760","#ffc761");track("LK","#222","#ff7a2a");
+track("DU","#2a1760","#ffc761");track("LK","#222","#ff7a2a");track("RX","#3e2723","#e6a564");track("DR","#111","#64748b");track("MA","#38bdf8","#f2b93b","#ec4899");
 let sel=0,overlay=true,drag=null,addingMask=false;
 const el=(tag,cls,parent)=>{const e=document.createElement(tag);e.className=cls||"";parent&&parent.append(e);return e};
 const layersSec=el("div","");layersSec.id="mask-layers-sec";
@@ -919,7 +1105,7 @@ cards.forEach((c,i)=>{const b=document.createElement("button");b.textContent=c.q
   show(i);document.body.classList.add("open");document.body.classList.remove("all");render();if(image)toneUI();
 };tabs.append(b)});
 show(1);
-button("presets","Reset all adjustments",()=>{activeLook=null;syncLookBar();const {r,f,a,O,PV,PH,...clean}=zero();edit(clean)}).id="reset";
+// reset button lives cleanly below #presets in Looks card
 $("undo").onclick=()=>{state=clone(hist[--head]);sync()};
 $("redo").onclick=()=>{state=clone(hist[++head]);sync()};
 const origBadge=mkp("div",document.querySelector(".stage"),"Original");origBadge.id="orig-badge";origBadge.hidden=true;
@@ -1047,10 +1233,11 @@ async function loadFile(f,savedState,draftId){
     baseName=(f.name||"photo").replace(/\.[^.]+$/,"").replace(/[\\/:*?"<>|]+/g,"-").slice(0,48)+"-mayago";if(typeof exName!=="undefined")exName.value=baseName;fileInfo=`${f.name} · ${img.width} × ${img.height} · ${(f.size/1048576).toFixed(1)} MB`;$("file-meta").textContent=`${img.width} × ${img.height}`;document.querySelectorAll("#side input").forEach(i=>i.disabled=false);Z=1;X=Y=0;place();
     const baseState=zero(),next=savedState?Object.assign(baseState,savedState,{CV:{...baseState.CV,...(savedState.CV||{})},CG:{...baseState.CG,...(savedState.CG||{})}}):baseState;
     state=next;hist=[clone(next)];head=0;
-    canvas.hidden=false;document.body.classList.add("loaded");$("msg").textContent="";cmp.disabled=$("save").disabled=false;splitMode=false;splitPos=.5;wbPicking=false;wbBtn.setAttribute("aria-pressed","false");focusPicking=false;focusBtn.disabled=true;focusBtn.setAttribute("aria-pressed","false");depthData=null;depthGeo="";aiMasks.clear();activeLook=null;syncLookBar();if($("split-btn")){$("split-btn").disabled=false;$("split-btn").setAttribute("aria-pressed","false")}
+    canvas.hidden=false;document.body.classList.add("loaded");$("msg").textContent="";cmp.disabled=$("save").disabled=false;splitMode=false;splitPos=.5;wbPicking=false;wbBtn.setAttribute("aria-pressed","false");focusPicking=false;focusBtn.disabled=true;focusBtn.setAttribute("aria-pressed","false");depthData=null;depthGeo="";aiMasks.clear();activeLook=null;activePresetName="None";syncPresetCards();syncLookBar();if($("split-btn")){$("split-btn").disabled=false;$("split-btn").setAttribute("aria-pressed","false")}
     sync();addingMask=false;op=null;maskUI();if(typeof single==="function")single();updateExInfo();
     idbPut("photo",{blob:f,name:f.name,size:f.size,type:f.type});
     if(!savedState){saveDraftNow()}else{idbPut("draftId",curDraftId);renderDrafts();toast("Session restored")}
+    if(pendingLook){const lk=pendingLook;pendingLook=null;applyLook(lk,"Shared look");toast("Shared look applied — adjust Intensity")}
   }catch{URL.revokeObjectURL(url);$("msg").textContent="That file couldn’t be opened. Try a JPEG or PNG photo."}
 }
 $("file").onchange=ev=>{const f=ev.target.files[0];ev.target.value="";loadFile(f)};
@@ -1183,7 +1370,7 @@ const acts=document.createElement("div");acts.id="acts";$("dock").before(acts);
 const act=(label,d,run)=>{const b=document.createElement("button");b.innerHTML=icon(d)+`<span>${label}</span>`;b.setAttribute("aria-label",label);b.onclick=run;acts.append(b);return b};
 const tabNamed=n=>[...tabs.children].find(b=>b.textContent===n);
 act("Cancel","M5 5l14 14M19 5L5 19",()=>{if(snap&&image){state=clone(snap);push()}$("close").click()});
-act("Auto","M20 12a8 8 0 11-8-8M9 16l3-8 3 8M10 13.500h4M19 2v6M16 5h6",()=>[...$("presets").children].find(b=>b.textContent==="Auto").click());
+act("Auto","M20 12a8 8 0 11-8-8M9 16l3-8 3 8M10 13.500h4M19 2v6M16 5h6",()=>$("auto-btn").click());
 act("Mask","M12 5v14M5 12h14",()=>tabNamed("Masking").click());
 const sound=act(muted?"Sound off":"Sound on","M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6",()=>{muted=!muted;sound.querySelector("span").textContent=muted?"Sound off":"Sound on";try{localStorage.setItem("muted",muted?"1":"0")}catch{}});
 act("Done","M4 13l5 5L20 6",()=>$("close").click());
@@ -1201,4 +1388,4 @@ function curveMode(){
 if(matchMedia("(min-width:900px)").matches){show(1);document.body.classList.add("open");single()}
 document.addEventListener("click",()=>setTimeout(()=>{curveMode();if(!healActive())healRing.hidden=true;if(!image||active()?.t!==2||maskBox.closest(".card").hidden)brushRing.hidden=true}));
 addEventListener("resize",curveMode);
-(async()=>{renderDrafts();if(!gl||image)return;const p=await idbGet("photo");if(!p?.blob||image)return;const [e,did]=await Promise.all([idbGet("edits"),idbGet("draftId")]);if(image)return;const f=new File([p.blob],p.name||"photo.jpg",{type:p.type||p.blob.type||"image/jpeg"});loadFile(f,e||zero(),did||("d-"+Date.now()))})();
+(async()=>{checkHashLook();renderDrafts();if(!gl||image)return;const p=await idbGet("photo");if(!p?.blob||image)return;const [e,did]=await Promise.all([idbGet("edits"),idbGet("draftId")]);if(image)return;const f=new File([p.blob],p.name||"photo.jpg",{type:p.type||p.blob.type||"image/jpeg"});loadFile(f,e||zero(),did||("d-"+Date.now()))})();
