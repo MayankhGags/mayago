@@ -341,3 +341,71 @@ export function analyzeAutoEnhance(sourceCanvas) {
   const n = Math.round(Math.max(-10, Math.min(10, ((ag - (ar + ab) / 2) / avg) * 22)));
   return { e, c, h, d, u, t, n };
 }
+
+// Compute tonal & color statistics for on-device Color Match (zero downloads, ~2ms).
+function imageColorStats(canvas) {
+  const px = getPixels(canvas), N = 65536;
+  const hist = new Uint32Array(256);
+  let midR = 0, midG = 0, midB = 0, midN = 0;
+  let shR = 0, shG = 0, shB = 0, shN = 0;
+  let hiR = 0, hiG = 0, hiB = 0, hiN = 0;
+  let satSum = 0;
+  for (let i = 0; i < N * 4; i += 4) {
+    const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255;
+    const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    hist[Math.min(255, Math.round(l * 255))]++;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    satSum += mx > 0.02 ? (mx - mn) / mx : 0;
+    if (l > 0.06 && l < 0.36) { shR += r; shG += g; shB += b; shN++; }
+    if (l > 0.16 && l < 0.86) { midR += r; midG += g; midB += b; midN++; }
+    if (l > 0.64 && l < 0.96) { hiR += r; hiG += g; hiB += b; hiN++; }
+  }
+  const pct = (p) => {
+    let acc = 0, target = N * p;
+    for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= target) return i / 255; }
+    return 1;
+  };
+  const norm = (r, g, b, n) => {
+    if (!n) return [1, 1, 1];
+    const mr = r / n, mg = g / n, mb = b / n, avg = (mr + mg + mb) / 3 || 1;
+    return [mr / avg, mg / avg, mb / avg];
+  };
+  return {
+    p10: pct(0.1),
+    p50: pct(0.5),
+    p90: pct(0.9),
+    sat: satSum / N,
+    sh: norm(shR, shG, shB, shN),
+    mid: norm(midR, midG, midB, midN),
+    hi: norm(hiR, hiG, hiB, hiN),
+  };
+}
+
+function rgbCastToWheel(dr, dg, db, maxSat = 38) {
+  const mx = Math.max(dr, dg, db), mn = Math.min(dr, dg, db), d = mx - mn;
+  if (d < 0.03) return [0, 0, 0];
+  let h = mx === dr ? (dg - db) / d : mx === dg ? (db - dr) / d + 2 : (dr - dg) / d + 4;
+  h = ((h * 60) % 360 + 360) % 360;
+  return [Math.round(h), Math.round(Math.min(maxSat, d * 95)), 0];
+}
+
+export function analyzeColorMatch(srcCanvas, refCanvas) {
+  const a = imageColorStats(srcCanvas);
+  const b = imageColorStats(refCanvas);
+  const clamp = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, v)));
+  const e = clamp((b.p50 - a.p50) * 110, -45, 45);
+  const spreadA = Math.max(0.12, a.p90 - a.p10), spreadB = Math.max(0.12, b.p90 - b.p10);
+  const c = clamp((spreadB / spreadA - 1) * 58, -40, 50);
+  const h = clamp((b.p90 - a.p90) * 95, -55, 55);
+  const d = clamp((b.p10 - a.p10) * 95, -55, 55);
+  const t = clamp(((b.mid[0] - b.mid[2]) - (a.mid[0] - a.mid[2])) * 105, -60, 60);
+  const n = clamp(((b.mid[1] - (b.mid[0] + b.mid[2]) / 2) - (a.mid[1] - (a.mid[0] + a.mid[2]) / 2)) * 90, -45, 45);
+  const isMono = b.sat < 0.045;
+  const s = isMono ? -100 : clamp((b.sat - a.sat) * 175, -75, 55);
+  const shWheel = isMono ? [0, 0, 0] : rgbCastToWheel(b.sh[0] - a.sh[0], b.sh[1] - a.sh[1], b.sh[2] - a.sh[2], 36);
+  const hiWheel = isMono ? [0, 0, 0] : rgbCastToWheel(b.hi[0] - a.hi[0], b.hi[1] - a.hi[1], b.hi[2] - a.hi[2], 34);
+  return {
+    e, c, h, d, t, n, s, u: isMono ? 0 : Math.max(0, Math.round(s * 0.25)),
+    CG: { s: shWheel, m: [0, 0, 0], h: hiWheel, g: [0, 0, 0], bl: 50, ba: 0 },
+  };
+}
