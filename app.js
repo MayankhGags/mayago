@@ -930,11 +930,12 @@ function maskSync(s){
   const on=overlay&&!maskBox.closest(".card").hidden&&s===state;
   gl.uniform3f(U.ov,...[0,1,2].map(i=>+(on&&i===sel&&!!s.M[i])));
 }
-const maskSvg=document.createElementNS("http://www.w3.org/2000/svg","svg");maskSvg.id="mask-handles";maskSvg.hidden=true;document.querySelector(".stage").append(maskSvg);
+const maskSvg=document.createElementNS("http://www.w3.org/2000/svg","svg");maskSvg.id="mask-handles";maskSvg.style.display="none";document.querySelector(".stage").append(maskSvg);
 let mhDrag=null;
 function syncMaskHandles(){
   const m=active(),show=!!(image&&m&&(m.t===0||m.t===1)&&!maskBox.closest(".card").hidden&&!cropping&&!splitMode);
-  maskSvg.hidden=!show;if(!show)return;
+  maskSvg.style.display=show?"block":"none";
+  if(!show){maskSvg.innerHTML="";return}
   const W=canvas.offsetWidth,H=canvas.offsetHeight;if(!W||!H)return;
   Object.assign(maskSvg.style,{left:canvas.offsetLeft+"px",top:canvas.offsetTop+"px",width:W+"px",height:H+"px"});
   maskSvg.setAttribute("viewBox",`0 0 ${W} ${H}`);
@@ -1426,7 +1427,7 @@ async function clearSession(){
   if(imgUrl){URL.revokeObjectURL(imgUrl);imgUrl=null}
   if(imgTex){gl.deleteTexture(imgTex);imgTex=null}
   image=null;curBlob=null;curMeta=null;curDraftId=null;curExif=null;thumbCache.clear();thumbGeo="";geo="";basePx=null;basePxGeo="";fileInfo="";baseName="mayago-edit";if(typeof exName!=="undefined")exName.value="";
-  wbPicking=false;wbBtn.setAttribute("aria-pressed","false");focusPicking=false;focusBtn.disabled=true;focusBtn.setAttribute("aria-pressed","false");splitMode=false;splitPos=.5;brushRing.hidden=true;healRing.hidden=true;maskSvg.hidden=true;galleryRim.hidden=true;galleryBar.hidden=true;exifPill.textContent="";
+  wbPicking=false;wbBtn.setAttribute("aria-pressed","false");focusPicking=false;focusBtn.disabled=true;focusBtn.setAttribute("aria-pressed","false");splitMode=false;splitPos=.5;brushRing.hidden=true;healRing.hidden=true;maskSvg.style.display="none";maskSvg.innerHTML="";galleryRim.hidden=true;galleryBar.hidden=true;exifPill.textContent="";
   state=zero();hist=[zero()];head=0;depthData=null;depthGeo="";aiMasks.clear();activeLook=null;syncLookBar();
   canvas.hidden=true;document.body.classList.remove("loaded","open","masking");cards.forEach(c=>c.hidden=true);
   [...tabs.children].forEach(b=>b.setAttribute("aria-pressed",false));
