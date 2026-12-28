@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MAYAGO</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -16,7 +17,7 @@
 </head>
 <body>
 <main>
-<div class="bar">
+<header class="bar">
 <div class="brand">
 <img class="brand-icon" src="icon-180.png" alt="">
 <span class="brand-name">MAYAGO</span>
@@ -26,7 +27,7 @@
 <button id="clear-top" disabled>Delete</button>
 <button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button>
 <button id="compare" disabled>Compare</button><button id="save" disabled>Save</button>
-</div>
+</header>
 <div class="stage">
 <canvas id="cv" hidden></canvas>
 <div id="empty">

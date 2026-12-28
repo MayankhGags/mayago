@@ -1,9 +1,9 @@
 // Lazy-loaded on-device AI engine for MAYAGO (never fetched until tapped).
-const MP_MOD = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs";
-const MP_WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm";
-const MP_PERSON_MODEL = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite";
+const MP_MOD = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+const MP_WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+const MP_PERSON_MODEL = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite";
 const MP_SUBJECT_MODEL = "https://storage.googleapis.com/mediapipe-models/image_segmenter/deeplab_v3/float32/1/deeplab_v3.tflite";
-const TF_MOD = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
+const TF_MOD = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
 const DEPTH_MODEL = "onnx-community/depth-anything-v2-small";
 
 let visionProm = null;
@@ -99,33 +99,40 @@ export function refineMaskEdges(mask, px, w = 256, h = 256, radius = 2, sigmaCol
   return out;
 }
 
+let pxCanvas = null;
 function getPixels(sourceCanvas) {
   const c = sourceCanvas.width === 256 && sourceCanvas.height === 256
     ? sourceCanvas
     : (() => {
-        const t = document.createElement("canvas");
-        t.width = t.height = 256;
-        t.getContext("2d", { willReadFrequently: true }).drawImage(sourceCanvas, 0, 0, 256, 256);
-        return t;
+        if (!pxCanvas) { pxCanvas = document.createElement("canvas"); pxCanvas.width = pxCanvas.height = 256; }
+        pxCanvas.getContext("2d", { willReadFrequently: true }).drawImage(sourceCanvas, 0, 0, 256, 256);
+        return pxCanvas;
       })();
   return c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, 256, 256).data;
 }
 
+const withTimeout = (prom, ms, msg) => {
+  let id;
+  return Promise.race([
+    prom.finally(() => clearTimeout(id)),
+    new Promise((_, rej) => { id = setTimeout(() => rej(new Error(msg)), ms); }),
+  ]);
+};
 async function createSegmenter(modelPath, preferredDelegate, onStatus, label) {
   onStatus?.(`Loading AI ${label} model once…`);
-  const { FilesetResolver, ImageSegmenter } = await import(MP_MOD);
-  visionProm ??= FilesetResolver.forVisionTasks(MP_WASM);
+  const { FilesetResolver, ImageSegmenter } = await withTimeout(import(MP_MOD), 20000, `AI ${label} script timed out`);
+  visionProm ??= withTimeout(FilesetResolver.forVisionTasks(MP_WASM), 20000, `AI ${label} runtime timed out`).catch((e) => { visionProm = null; throw e; });
   const vision = await visionProm;
   const order = preferredDelegate === "CPU" ? ["CPU"] : ["GPU", "CPU"];
   let lastErr;
   for (const delegate of order) {
     try {
-      const inst = await ImageSegmenter.createFromOptions(vision, {
+      const inst = await withTimeout(ImageSegmenter.createFromOptions(vision, {
         baseOptions: { modelAssetPath: modelPath, delegate },
         runningMode: "IMAGE",
         outputConfidenceMasks: true,
         outputCategoryMask: true,
-      });
+      }), 45000, `AI ${label} model timed out`);
       return { inst, delegate };
     } catch (err) {
       lastErr = err;
@@ -274,13 +281,13 @@ export function segmentSky(sourceCanvas, depthData = null, opts = {}) {
 export async function estimateDepth(sourceCanvas, onStatus, opts = {}) {
   const want = opts.device === "wasm" ? "wasm" : "webgpu";
   if (!depthPipe || depthDev !== want) {
-    const { pipeline } = await import(TF_MOD);
+    const { pipeline } = await withTimeout(import(TF_MOD), 25000, "AI Depth script timed out");
     const order = want === "wasm" ? ["wasm"] : ["webgpu", "wasm"];
     let lastErr;
     for (const device of order) {
       try {
         onStatus?.(`Loading AI Depth (${device.toUpperCase()}) once (~25 MB)…`);
-        depthPipe = await pipeline("depth-estimation", DEPTH_MODEL, { dtype: "q8", device });
+        depthPipe = await withTimeout(pipeline("depth-estimation", DEPTH_MODEL, { dtype: "q8", device }), 90000, "AI Depth model timed out");
         depthDev = device;
         break;
       } catch (err) {
