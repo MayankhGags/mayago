@@ -25,6 +25,7 @@ export function getAIStatus() {
 export function disposeAI() {
   try { personSeg?.close?.(); } catch {}
   try { subjectSeg?.close?.(); } catch {}
+  try { depthPipe?.dispose?.(); } catch {}
   personSeg = null; personDel = null;
   subjectSeg = null; subjectDel = null;
   depthPipe = null; depthDev = null;
