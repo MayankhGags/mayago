@@ -1,4 +1,4 @@
-const CACHE = "mayago-v29";
+const CACHE = "mayago-v30";
 const ASSETS = [
   "./",
   "./index.html",

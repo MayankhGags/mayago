@@ -211,7 +211,11 @@ export async function segmentSubject(sourceCanvas, onStatus, opts = {}) {
 export function segmentSky(sourceCanvas, depthData = null, opts = {}) {
   const N = 65536, px = getPixels(sourceCanvas);
   const hasDepth = !!(depthData && depthData.length === N && opts.useDepth !== false);
-  const dist = (i, j) => Math.hypot(px[i * 4] - px[j * 4], px[i * 4 + 1] - px[j * 4 + 1], px[i * 4 + 2] - px[j * 4 + 2]);
+  const d2 = (i, j) => {
+    const a = i * 4, b = j * 4;
+    const dr = px[a] - px[b], dg = px[a + 1] - px[b + 1], db = px[a + 2] - px[b + 2];
+    return dr * dr + dg * dg + db * db;
+  };
   const near = (i, fn) => {
     const x = i & 255, y = i >> 8;
     if (x > 0) fn(i - 1);
@@ -222,7 +226,7 @@ export function segmentSky(sourceCanvas, depthData = null, opts = {}) {
   const isSkyPx = (i) => {
     const y = (i >> 8) / 255;
     if (y > 0.78) return false;
-    const R = px[i * 4], G = px[i * 4 + 1], B = px[i * 4 + 2];
+    const p = i * 4, R = px[p], G = px[p + 1], B = px[p + 2];
     const max = Math.max(R, G, B), min = Math.min(R, G, B), sat = max - min, l = (R + G + B) / 3;
     if (hasDepth && depthData[i] > 0.36) return false; // reject foreground pillars, people & trees
     const blueSky = B >= R + 6 && B >= G - 14 && l > 62;
@@ -231,20 +235,22 @@ export function segmentSky(sourceCanvas, depthData = null, opts = {}) {
     return blueSky || overcast || sunset;
   };
   // Seed across the top 4 rows (captures clouds/poles splitting the very top edge)
-  const seeds = [];
-  for (let y = 0; y < 4; y++) for (let x = 0; x < 256; x += 2) seeds.push(y * 256 + x);
-  const seen = new Uint8Array(N), hit = new Uint8Array(N), queue = [];
-  for (const s of seeds) {
-    if (!seen[s] && isSkyPx(s)) { seen[s] = 1; hit[s] = 1; queue.push(s); }
+  const seen = new Uint8Array(N), hit = new Uint8Array(N), queue = new Int32Array(N);
+  let qt = 0;
+  for (let y = 0; y < 4; y++) {
+    for (let x = 0; x < 256; x += 2) {
+      const s = y * 256 + x;
+      if (!seen[s] && isSkyPx(s)) { seen[s] = 1; hit[s] = 1; queue[qt++] = s; }
+    }
   }
-  const tol = hasDepth ? 30 : 24;
-  for (let k = 0; k < queue.length; k++) {
+  const tol2 = hasDepth ? 900 : 576;
+  for (let k = 0; k < qt; k++) {
     const cur = queue[k];
     near(cur, (j) => {
       if (seen[j] || !isSkyPx(j)) return;
       const dDepth = hasDepth ? Math.abs(depthData[j] - depthData[cur]) : 0;
-      if (dist(j, cur) < tol && dDepth < 0.14) {
-        seen[j] = 1; hit[j] = 1; queue.push(j);
+      if (d2(j, cur) < tol2 && dDepth < 0.14) {
+        seen[j] = 1; hit[j] = 1; queue[qt++] = j;
       }
     });
   }
